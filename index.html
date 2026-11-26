@@ -1,0 +1,840 @@
+<title>Nutrient Ledger</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a lab ledger. Sticky date bar, summary strip, then tabbed panels (nutrients / body functions / log / absorption). */
+:root {
+  --bg: #f3f5f8; --surface: #ffffff; --surface-2: #e9edf3; --line: #d6dce6;
+  --fg: #141a24; --muted: #5a6577; --accent: #2b4c9b; --accent-soft: #dfe6f6;
+  --low: #c4661f; --mid: #a68a10; --good: #2e7d4f; --over: #b3261e;
+  --low-soft: #f7e6d8; --good-soft: #dcefe3; --over-soft: #f6dcda; --mid-soft: #f2ebcc;
+  --f-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  --r: 10px;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0f131a; --surface: #171c25; --surface-2: #202734; --line: #2d3545;
+  --fg: #e7ebf2; --muted: #98a3b6; --accent: #8fa8ec; --accent-soft: #233257;
+  --low: #e98d46; --mid: #d4b73c; --good: #5cc28a; --over: #f07167;
+  --low-soft: #3a2616; --good-soft: #17342a; --over-soft: #3e1a1a; --mid-soft: #35301a;
+  color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #0f131a; --surface: #171c25; --surface-2: #202734; --line: #2d3545;
+  --fg: #e7ebf2; --muted: #98a3b6; --accent: #8fa8ec; --accent-soft: #233257;
+  --low: #e98d46; --mid: #d4b73c; --good: #5cc28a; --over: #f07167;
+  --low-soft: #3a2616; --good-soft: #17342a; --over-soft: #3e1a1a; --mid-soft: #35301a;
+  color-scheme: dark; }
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--f-body); font-size: 15px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 0 48px; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+.wrap { max-width: 1080px; margin: 0 auto; display: grid; gap: 18px; }
+h1, h2, h3 { font-family: var(--f-display); text-wrap: balance; margin: 0; letter-spacing: -0.01em; }
+h1 { font-size: 1.6rem; font-weight: 700; }
+h2 { font-size: 1.2rem; font-weight: 700; }
+h3 { font-size: 1rem; font-weight: 600; }
+.mono, .num { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+.muted { color: var(--muted); }
+.small { font-size: 0.82rem; }
+.label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; }
+button, select, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+header.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg); padding-block: 14px 10px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; border-bottom: 1px solid var(--line); }
+header.top .brand { display: flex; align-items: baseline; gap: 10px; margin-right: auto; }
+.datebar { display: flex; align-items: center; gap: 6px; }
+.iconbtn { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 6px 10px; line-height: 1; }
+.iconbtn:hover { border-color: var(--accent); }
+input[type="date"] { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 5px 8px; font-family: var(--f-mono); }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.seg button { border: 0; background: transparent; padding: 6px 12px; font-size: 0.85rem; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--surface); }
+.absorb-chip { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 5px 12px; font-size: 0.82rem; }
+.absorb-chip b { font-weight: 600; }
+.absorb-chip.impaired { border-color: var(--low); background: var(--low-soft); }
+
+.status { font-size: 0.85rem; padding: 8px 12px; border-radius: 8px; background: var(--surface-2); color: var(--muted); }
+.status.warn { background: var(--low-soft); color: var(--fg); }
+
+.summary { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 18px; }
+@media (max-width: 760px) { .summary { grid-template-columns: minmax(0, 1fr); } }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; min-width: 0; }
+.energy { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+.energy svg { flex: none; }
+.macros { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; flex: 1; min-width: 220px; }
+.macro .num { font-size: 1.05rem; font-weight: 500; }
+.minibar { height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; margin-top: 4px; }
+.minibar > i { display: block; height: 100%; border-radius: 3px; }
+.flags { display: grid; gap: 10px; }
+.flagrow { display: flex; flex-wrap: wrap; gap: 6px; }
+.pill { display: inline-flex; align-items: center; gap: 4px; font-size: 0.78rem; padding: 2px 9px; border-radius: 999px; border: 1px solid transparent; white-space: nowrap; }
+.pill.low { background: var(--low-soft); color: var(--low); border-color: color-mix(in srgb, var(--low) 30%, transparent); }
+.pill.mid { background: var(--mid-soft); color: var(--mid); }
+.pill.good { background: var(--good-soft); color: var(--good); }
+.pill.over { background: var(--over-soft); color: var(--over); border-color: color-mix(in srgb, var(--over) 30%, transparent); }
+.pill.neutral { background: var(--surface-2); color: var(--muted); }
+.scorebig { font-family: var(--f-display); font-size: 2rem; font-weight: 700; line-height: 1; }
+
+nav.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); overflow-x: auto; }
+nav.tabs button { border: 0; background: transparent; padding: 10px 14px; border-bottom: 2px solid transparent; color: var(--muted); font-weight: 500; white-space: nowrap; }
+nav.tabs button[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--accent); }
+
+.group { display: grid; gap: 2px; }
+.group + .group { margin-top: 22px; }
+.group > h2 { margin-bottom: 8px; display: flex; align-items: baseline; gap: 10px; }
+.nrow { display: grid; grid-template-columns: 38px minmax(0, 1.3fr) minmax(0, 2fr) 92px; gap: 12px; align-items: center; padding: 8px 10px; border-radius: 8px; border: 0; background: transparent; text-align: left; width: 100%; }
+.nrow:hover { background: var(--surface-2); }
+.nrow[aria-expanded="true"] { background: var(--surface-2); border-radius: 8px 8px 0 0; }
+.tile { width: 34px; height: 34px; border-radius: 6px; border: 1.5px solid var(--line); display: grid; place-items: center; font-family: var(--f-display); font-weight: 700; font-size: 0.85rem; background: var(--surface); }
+.tile.mineral { border-color: var(--accent); color: var(--accent); }
+.tile.vitamin { border-style: dashed; }
+.nname { min-width: 0; }
+.nname b { font-weight: 500; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nname span { font-size: 0.78rem; color: var(--muted); font-family: var(--f-mono); }
+.bar { position: relative; height: 14px; border-radius: 4px; background: var(--surface-2); overflow: visible; }
+.nrow:hover .bar, .nrow[aria-expanded="true"] .bar { background: var(--bg); }
+.bar > i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; max-width: 100%; }
+.bar > .tick { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--fg); opacity: 0.55; }
+.bar > .ul { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--over); }
+.pct { text-align: right; font-family: var(--f-mono); font-variant-numeric: tabular-nums; font-weight: 500; }
+.detail { background: var(--surface-2); border-radius: 0 0 8px 8px; padding: 4px 14px 14px 60px; display: grid; gap: 10px; font-size: 0.9rem; }
+@media (max-width: 600px) {
+  .nrow { grid-template-columns: 34px minmax(0, 1fr) 64px; }
+  .nrow .bar { grid-column: 2 / 4; grid-row: 2; }
+  .detail { padding-left: 14px; }
+}
+.detail ul { margin: 0; padding-left: 18px; }
+.kv { display: grid; grid-template-columns: max-content 1fr; gap: 2px 14px; font-size: 0.85rem; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; font-family: var(--f-mono); }
+
+.fngrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+@media (max-width: 420px) { .fngrid { grid-template-columns: minmax(0, 1fr); } }
+.fn { display: grid; gap: 10px; align-content: start; }
+.fn header { display: flex; justify-content: space-between; align-items: start; gap: 10px; }
+.fn .gauge { display: flex; align-items: center; gap: 12px; }
+.fn .inputs { display: grid; gap: 5px; }
+.fn .inp { display: grid; grid-template-columns: minmax(0, 1fr) 90px 44px; gap: 8px; align-items: center; font-size: 0.82rem; }
+.fn .inp .minibar { margin: 0; }
+.fn .inp .num { text-align: right; }
+.fn .why { font-size: 0.85rem; color: var(--muted); margin: 0; }
+.fn .limit { font-size: 0.85rem; }
+
+.log { display: grid; gap: 18px; }
+.addbox { display: grid; gap: 8px; }
+.addbox textarea { width: 100%; min-height: 70px; border: 1px solid var(--line); border-radius: 8px; padding: 10px; background: var(--bg); resize: vertical; }
+.addrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn { border: 1px solid var(--accent); background: var(--accent); color: var(--surface); border-radius: 8px; padding: 7px 14px; font-weight: 500; }
+.btn.ghost { background: transparent; color: var(--accent); }
+.btn:disabled { opacity: 0.5; cursor: default; }
+.items { display: grid; gap: 0; }
+.item { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--line); }
+.item:last-child { border-bottom: 0; }
+.item .k { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 0.7rem; font-weight: 600; background: var(--surface-2); color: var(--muted); }
+.item .k.supplement { background: var(--accent-soft); color: var(--accent); }
+.item .k.drink { background: var(--good-soft); color: var(--good); }
+.item .nm { min-width: 0; }
+.item .nm b { font-weight: 500; }
+.item .nm div { font-size: 0.8rem; color: var(--muted); }
+.x { border: 0; background: transparent; color: var(--muted); padding: 4px 8px; border-radius: 6px; font-size: 0.8rem; }
+.x:hover { background: var(--over-soft); color: var(--over); }
+.toggle { border: 1px solid var(--line); background: var(--surface); padding: 3px 10px; border-radius: 999px; font-size: 0.78rem; }
+.toggle.off { color: var(--muted); text-decoration: line-through; }
+.empty { padding: 18px; text-align: center; color: var(--muted); border: 1px dashed var(--line); border-radius: 8px; font-size: 0.9rem; }
+
+.form { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.field { display: grid; gap: 4px; }
+.field input, .field select { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; background: var(--bg); width: 100%; }
+.levels { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 600px) { .levels { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.level { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 10px; text-align: left; display: grid; gap: 2px; }
+.level[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+.level b { font-weight: 600; }
+.level span { font-size: 0.78rem; color: var(--muted); }
+.conds { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px; }
+.cond { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; align-items: start; border: 1px solid var(--line); border-radius: 8px; padding: 10px; background: var(--surface); cursor: pointer; }
+.cond:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.cond input { margin-top: 4px; }
+.cond span { font-size: 0.8rem; color: var(--muted); grid-column: 2; }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 0.85rem; }
+th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { font-weight: 600; color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; }
+td.num, th.num { text-align: right; }
+.prose { max-width: 70ch; display: grid; gap: 10px; }
+.prose p { margin: 0; }
+.sites { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+@media (max-width: 600px) { .sites { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.site { border: 1px solid var(--line); border-radius: 8px; padding: 8px; font-size: 0.8rem; display: grid; gap: 4px; }
+.site b { font-size: 0.85rem; }
+.stack { display: grid; gap: 14px; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.saved { font-size: 0.8rem; color: var(--good); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><h1>Nutrient Ledger</h1><span class="muted small" id="who"></span></div>
+    <div class="datebar">
+      <button class="iconbtn" id="prev" aria-label="Previous day">&larr;</button>
+      <input type="date" id="date" aria-label="Date">
+      <button class="iconbtn" id="next" aria-label="Next day">&rarr;</button>
+      <button class="iconbtn" id="today">Today</button>
+    </div>
+    <div class="seg" role="group" aria-label="Period">
+      <button id="v-day" aria-pressed="true">Day</button>
+      <button id="v-week" aria-pressed="false">7-day avg</button>
+    </div>
+    <button class="absorb-chip" id="absorbChip">Absorption: <b>Normal</b></button>
+  </header>
+
+  <div class="status" id="status">Connecting to your log…</div>
+
+  <section class="summary">
+    <div class="panel energy" id="energyPanel"></div>
+    <div class="panel flags" id="flagPanel"></div>
+  </section>
+
+  <nav class="tabs" role="tablist">
+    <button role="tab" id="t-nutrients" aria-selected="true">Nutrients</button>
+    <button role="tab" id="t-functions" aria-selected="false">Body functions</button>
+    <button role="tab" id="t-log" aria-selected="false">Food &amp; supplements</button>
+    <button role="tab" id="t-absorb" aria-selected="false">Absorption &amp; profile</button>
+  </nav>
+
+  <section id="p-nutrients"></section>
+  <section id="p-functions" hidden></section>
+  <section id="p-log" hidden></section>
+  <section id="p-absorb" hidden></section>
+</div>
+
+<script>
+"use strict";
+/* ============================================================
+   NUTRIENT DATABASE
+   base(p) returns the DRI (RDA or AI) for profile p.
+   ul = Tolerable Upper Intake Level; ulSupp = UL applies to supplements/fortificants only.
+   dep = dependency of absorption on each gut site (0-1). Used by the absorption model.
+   ============================================================ */
+const M = p => p.sex === "male";
+const NUTRIENTS = [
+  // ---- General
+  { k:"energy", n:"Energy", u:"kcal", g:"General", sym:"kcal", dep:{proximal:.25, distal:.15, pancreas:.15},
+    base:p=>p._kcal, uses:"Fuel for every cell. Chronic shortfall lowers thyroid output (T3), sex hormones and bone formation." },
+  { k:"water", n:"Water", u:"ml", g:"General", sym:"H₂O", dep:{colon:.4, distal:.1}, base:p=>M(p)?3700:2700,
+    uses:"Total water from food and drink. Blood volume, temperature control, kidney clearance, joint lubrication." },
+  // ---- Carbohydrates
+  { k:"carbs", n:"Carbohydrates", u:"g", g:"Carbohydrates", sym:"C", dep:{proximal:.3, pancreas:.1}, base:p=>Math.max(130, p._kcal*0.5/4),
+    uses:"Main brain fuel (glucose). Spares protein; supports thyroid T4→T3 conversion and glycogen stores." },
+  { k:"fiber", n:"Fibre", u:"g", g:"Carbohydrates", sym:"Fb", dep:{}, base:p=>M(p)?38:25,
+    uses:"Feeds gut bacteria that make short-chain fatty acids (butyrate) for the colon lining; slows glucose absorption; binds cholesterol." },
+  { k:"sugars", n:"Sugars (total)", u:"g", g:"Carbohydrates", sym:"Su", dep:{}, base:null, info:true,
+    uses:"Tracked for information. WHO advises keeping free (added) sugars under 10% of energy." },
+  // ---- Lipids
+  { k:"fat", n:"Fat (total)", u:"g", g:"Lipids", sym:"Ft", dep:{pancreas:.7, distal:.15, proximal:.1}, base:p=>p._kcal*0.30/9,
+    uses:"Carries vitamins A, D, E, K. Cholesterol from fat is the starting molecule for all steroid hormones." },
+  { k:"satfat", n:"Saturated fat", u:"g", g:"Lipids", sym:"SF", dep:{}, base:null, max:p=>p._kcal*0.10/9,
+    uses:"Shown against an upper guide of 10% of energy (WHO/NHS)." },
+  { k:"mufa", n:"Monounsaturated fat", u:"g", g:"Lipids", sym:"MU", dep:{}, base:null, info:true, uses:"Olive oil, nuts, avocado. Cell membranes; tracked for information." },
+  { k:"pufa", n:"Polyunsaturated fat", u:"g", g:"Lipids", sym:"PU", dep:{}, base:null, info:true, uses:"Includes omega-3 and omega-6. Tracked for information." },
+  { k:"ala", n:"Omega-3 ALA", u:"g", g:"Lipids", sym:"ALA", dep:{pancreas:.6, distal:.15, proximal:.1}, base:p=>M(p)?1.6:1.1,
+    uses:"Plant omega-3 (flax, chia, walnut). Converted poorly (<10%) to EPA/DHA." },
+  { k:"epadha", n:"Omega-3 EPA + DHA", u:"mg", g:"Lipids", sym:"DHA", dep:{pancreas:.6, distal:.15, proximal:.1}, base:p=>250,
+    uses:"Brain and retina structure, resolving inflammation (resolvins), heart rhythm, cell membrane fluidity for hormone receptors." },
+  { k:"la", n:"Omega-6 linoleic acid", u:"g", g:"Lipids", sym:"LA", dep:{pancreas:.6, distal:.15, proximal:.1}, base:p=>M(p)?17:12,
+    uses:"Essential fat for skin barrier and eicosanoid signalling." },
+  { k:"cholesterol", n:"Cholesterol", u:"mg", g:"Lipids", sym:"Ch", dep:{}, base:null, info:true,
+    uses:"Raw material for cortisol, aldosterone, testosterone, oestrogen, progesterone, vitamin D and bile. The body also makes its own." },
+  // ---- Protein
+  { k:"protein", n:"Protein", u:"g", g:"Protein & amino acids", sym:"Pr", dep:{proximal:.25, distal:.15, pancreas:.25}, base:p=>0.8*p.weightKg,
+    uses:"Muscle, enzymes, antibodies, transport proteins (e.g. thyroid-binding globulin), peptide hormones such as insulin." },
+  { k:"his", n:"Histidine", u:"g", g:"Protein & amino acids", sym:"His", aa:10, dep:{proximal:.25, distal:.15, pancreas:.25}, base:p=>10*p.weightKg/1000, uses:"Precursor of histamine; carnosine in muscle." },
+  { k:"ile", n:"Isoleucine", u:"g", g:"Protein & amino acids", sym:"Ile", dep:{proximal:.25, distal:.15, pancreas:.25}, base:p=>20*p.weightKg/1000, uses:"Branched-chain amino acid for muscle and blood sugar regulation." },
+  { k:"leu", n:"Leucine", u:"g", g:"Protein & amino acids", sym:"Leu", dep:{proximal:.25, distal:.15, pancreas:.25}, base:p=>39*p.weightKg/1000, uses:"Switches on muscle protein synthesis (mTOR)." },
+  { k:"lys", n:"Lysine", u:"g", g:"Protein & amino acids", sym:"Lys", dep:{proximal:.25, distal:.15, pancreas:.25}, base:p=>30*p.weightKg/1000, uses:"Collagen cross-links, carnitine production, calcium absorption." },
+  { k:"met", n:"Methionine + cysteine", u:"g", g:"Protein & amino acids", sym:"Met", dep:{proximal:.25, distal:.15, pancreas:.25}, base:p=>15*p.weightKg/1000, uses:"SAMe (the body's methyl donor) and glutathione (master antioxidant)." },
+  { k:"phe", n:"Phenylalanine + tyrosine", u:"g", g:"Protein & amino acids", sym:"Phe", dep:{proximal:.25, distal:.15, pancreas:.25}, base:p=>25*p.weightKg/1000, uses:"Tyrosine is the backbone of thyroid hormones, dopamine, noradrenaline, adrenaline and melanin." },
+  { k:"thr", n:"Threonine", u:"g", g:"Protein & amino acids", sym:"Thr", dep:{proximal:.25, distal:.15, pancreas:.25}, base:p=>15*p.weightKg/1000, uses:"Gut mucus (mucin) and collagen." },
+  { k:"trp", n:"Tryptophan", u:"g", g:"Protein & amino acids", sym:"Trp", dep:{proximal:.25, distal:.15, pancreas:.25}, base:p=>4*p.weightKg/1000, uses:"Makes serotonin, then melatonin; also converted to niacin (B3)." },
+  { k:"val", n:"Valine", u:"g", g:"Protein & amino acids", sym:"Val", dep:{proximal:.25, distal:.15, pancreas:.25}, base:p=>26*p.weightKg/1000, uses:"Branched-chain amino acid for muscle repair." },
+  // ---- Vitamins
+  { k:"vitA", n:"Vitamin A", u:"mcg RAE", g:"Vitamins", sym:"A", vit:1, dep:{pancreas:.55, proximal:.2, distal:.2}, base:p=>M(p)?900:700, ul:3000,
+    uses:"Vision (rhodopsin), gut and skin lining repair, immune cells, thyroid hormone receptor activity, sperm and egg development." },
+  { k:"vitC", n:"Vitamin C", u:"mg", g:"Vitamins", sym:"C", vit:1, dep:{distal:.4, proximal:.3}, base:p=>(M(p)?90:75)+(p.smoker?35:0), ul:2000,
+    uses:"Collagen, adrenal cortisol and adrenaline production (highest tissue level is in the adrenals), iron absorption, antioxidant." },
+  { k:"vitD", n:"Vitamin D", u:"mcg", g:"Vitamins", sym:"D", vit:1, dep:{pancreas:.5, proximal:.15, distal:.3}, base:p=>p.age>70?20:15, ul:100,
+    uses:"A hormone itself. Calcium absorption, bone, immune regulation, insulin secretion, testosterone and muscle function. 1 mcg = 40 IU." },
+  { k:"vitE", n:"Vitamin E", u:"mg", g:"Vitamins", sym:"E", vit:1, dep:{pancreas:.6, proximal:.15, distal:.2}, base:p=>15, ul:1000, ulSupp:true,
+    uses:"Protects cell membranes and omega-3s from oxidation; nerve and muscle health." },
+  { k:"vitK", n:"Vitamin K", u:"mcg", g:"Vitamins", sym:"K", vit:1, dep:{pancreas:.55, proximal:.15, distal:.25}, base:p=>M(p)?120:90,
+    uses:"Activates clotting factors and osteocalcin (puts calcium into bone, keeps it out of arteries)." },
+  { k:"b1", n:"Thiamin (B1)", u:"mg", g:"Vitamins", sym:"B1", vit:1, dep:{proximal:.7, distal:.1}, base:p=>M(p)?1.2:1.1,
+    uses:"Turns glucose into energy (pyruvate dehydrogenase); nerve conduction. Low stores deplete within weeks." },
+  { k:"b2", n:"Riboflavin (B2)", u:"mg", g:"Vitamins", sym:"B2", vit:1, dep:{proximal:.6, distal:.1}, base:p=>M(p)?1.3:1.1,
+    uses:"FAD/FMN for the energy chain; recycles glutathione; activates B6 and folate." },
+  { k:"b3", n:"Niacin (B3)", u:"mg NE", g:"Vitamins", sym:"B3", vit:1, dep:{proximal:.4, stomach:.1}, base:p=>M(p)?16:14, ul:35, ulSupp:true,
+    uses:"NAD/NADP for over 400 enzymes; steroid hormone and cholesterol synthesis; DNA repair." },
+  { k:"b5", n:"Pantothenic acid (B5)", u:"mg", g:"Vitamins", sym:"B5", vit:1, dep:{proximal:.4, distal:.1}, base:p=>5,
+    uses:"Coenzyme A: needed to build cholesterol, steroid hormones (cortisol), acetylcholine and fatty acids." },
+  { k:"b6", n:"Vitamin B6", u:"mg", g:"Vitamins", sym:"B6", vit:1, dep:{proximal:.4, distal:.1}, base:p=>p.age>50?(M(p)?1.7:1.5):1.3, ul:100,
+    uses:"Cofactor for making serotonin, dopamine, GABA, melatonin, haem; modulates steroid hormone receptors." },
+  { k:"b7", n:"Biotin (B7)", u:"mcg", g:"Vitamins", sym:"B7", vit:1, dep:{proximal:.5}, base:p=>30,
+    uses:"Fatty acid synthesis and glucose production; hair, skin, nails." },
+  { k:"b9", n:"Folate (B9)", u:"mcg DFE", g:"Vitamins", sym:"B9", vit:1, dep:{proximal:.85}, base:p=>400, ul:1000, ulSupp:true,
+    uses:"DNA synthesis, red blood cells, methylation, and the BH4 cofactor for serotonin and dopamine synthesis." },
+  { k:"b12", n:"Vitamin B12", u:"mcg", g:"Vitamins", sym:"B12", vit:1, dep:{stomach:.45, distal:.45, pancreas:.1}, base:p=>2.4,
+    uses:"Myelin, red blood cells, methylation (with folate). Needs stomach acid, intrinsic factor and a healthy terminal ileum." },
+  { k:"choline", n:"Choline", u:"mg", g:"Vitamins", sym:"Cho", vit:1, dep:{proximal:.4, distal:.1}, base:p=>M(p)?550:425, ul:3500,
+    uses:"Acetylcholine (memory, muscle signalling), cell membranes, liver fat export." },
+  // ---- Minerals
+  { k:"ca", n:"Calcium", u:"mg", g:"Minerals", sym:"Ca", min:1, dep:{stomach:.1, proximal:.55, distal:.2}, base:p=>(p.sex==="female"&&p.age>50)||p.age>70?1200:1000, ul:2500,
+    uses:"Bone, muscle contraction, nerve signalling, and the trigger for hormone release from glands (including insulin)." },
+  { k:"fe", n:"Iron", u:"mg", g:"Minerals", sym:"Fe", min:1, dep:{stomach:.3, proximal:.65}, base:p=>(p.sex==="female"&&p.menstruating)?18:8, ul:45,
+    uses:"Haemoglobin (oxygen), thyroid peroxidase (makes thyroid hormone), dopamine and serotonin synthesis enzymes, energy production." },
+  { k:"mg", n:"Magnesium", u:"mg", g:"Minerals", sym:"Mg", min:1, dep:{proximal:.15, distal:.45, colon:.2}, base:p=>M(p)?(p.age<31?400:420):(p.age<31?310:320), ul:350, ulSupp:true,
+    uses:"Over 300 enzymes: ATP, vitamin D activation, insulin signalling, PTH release, muscle and nerve calm, sleep." },
+  { k:"p", n:"Phosphorus", u:"mg", g:"Minerals", sym:"P", min:1, dep:{proximal:.35, distal:.15}, base:p=>700, ul:4000,
+    uses:"Bone mineral, ATP, DNA backbone, cell signalling." },
+  { k:"k", n:"Potassium", u:"mg", g:"Minerals", sym:"K", min:1, dep:{colon:.35, distal:.1, proximal:.1}, base:p=>M(p)?3400:2600,
+    uses:"Heart rhythm, nerve impulses, blood pressure (balances sodium), insulin release." },
+  { k:"na", n:"Sodium", u:"mg", g:"Minerals", sym:"Na", min:1, dep:{colon:.35, distal:.1}, base:p=>1500, max:p=>2300,
+    uses:"Fluid balance, nerve signals, nutrient transport in the gut. Upper guide 2300 mg (6 g salt ≈ 2400 mg)." },
+  { k:"zn", n:"Zinc", u:"mg", g:"Minerals", sym:"Zn", min:1, dep:{proximal:.55, distal:.25, pancreas:.1}, base:p=>M(p)?11:8, ul:40,
+    uses:"Testosterone and sperm production, thyroid T4→T3 conversion, insulin storage, immune cells, taste, wound healing, gut lining repair." },
+  { k:"cu", n:"Copper", u:"mg", g:"Minerals", sym:"Cu", min:1, dep:{stomach:.1, proximal:.55}, base:p=>0.9, ul:10,
+    uses:"Iron transport (ceruloplasmin), dopamine→noradrenaline, collagen cross-links, myelin, antioxidant SOD." },
+  { k:"mn", n:"Manganese", u:"mg", g:"Minerals", sym:"Mn", min:1, dep:{proximal:.4}, base:p=>M(p)?2.3:1.8, ul:11,
+    uses:"Mitochondrial antioxidant (MnSOD), cartilage and bone, blood sugar enzymes." },
+  { k:"se", n:"Selenium", u:"mcg", g:"Minerals", sym:"Se", min:1, dep:{proximal:.2, distal:.1}, base:p=>55, ul:400,
+    uses:"Deiodinase enzymes that activate thyroid hormone (T4→T3), glutathione peroxidase, sperm." },
+  { k:"i", n:"Iodine", u:"mcg", g:"Minerals", sym:"I", min:1, dep:{stomach:.1, proximal:.1}, base:p=>150, ul:1100,
+    uses:"The atoms of thyroid hormone itself: T4 has four iodine atoms, T3 has three." },
+  { k:"cr", n:"Chromium", u:"mcg", g:"Minerals", sym:"Cr", min:1, dep:{proximal:.3}, base:p=>p.age>50?(M(p)?30:20):(M(p)?35:25),
+    uses:"Supports insulin action on cells." },
+  { k:"mo", n:"Molybdenum", u:"mcg", g:"Minerals", sym:"Mo", min:1, dep:{proximal:.1}, base:p=>45, ul:2000,
+    uses:"Enzymes that clear sulfites and purines (uric acid)." },
+];
+const BY = Object.fromEntries(NUTRIENTS.map(n => [n.k, n]));
+const GROUPS = ["General", "Carbohydrates", "Lipids", "Protein & amino acids", "Vitamins", "Minerals"];
+
+/* ============================================================
+   BODY FUNCTIONS — what the nutrients are used for.
+   Each input has weight w; "rate-limiting" inputs (core:true) cap the score.
+   ============================================================ */
+const FUNCTIONS = [
+  { id:"thyroid", n:"Thyroid hormones (T4 → T3)", why:"Iodine is built into the hormone, iron runs thyroid peroxidase, tyrosine is the backbone, selenium and zinc convert T4 into active T3.",
+    inputs:[["i",3,1],["se",2,1],["fe",2,1],["phe",1,1],["zn",1.5],["vitA",1],["b2",.5],["energy",1]] },
+  { id:"sex", n:"Testosterone & oestrogen", why:"Steroid hormones are made from cholesterol. Zinc and vitamin D support testicular/ovarian output; B5 and B3 drive the enzyme chain; magnesium frees testosterone from SHBG.",
+    inputs:[["zn",3,1],["vitD",2,1],["fat",2,1],["mg",1.5],["b5",1],["b3",1],["b6",1],["energy",1.5],["vitA",.5],["se",.5]] },
+  { id:"adrenal", n:"Cortisol & adrenaline (stress response)", why:"Adrenals hold the body's highest vitamin C level; B5 (coenzyme A) builds cortisol from cholesterol; tyrosine, copper and B6 make adrenaline.",
+    inputs:[["vitC",3,1],["b5",2,1],["phe",1],["cu",1],["b6",1],["mg",1],["na",.5],["fat",.5]] },
+  { id:"serotonin", n:"Serotonin & melatonin (mood, sleep)", why:"Tryptophan → 5-HTP needs iron and BH4 (recycled with folate); 5-HTP → serotonin needs B6; serotonin → melatonin needs SAMe (B12, folate) and magnesium.",
+    inputs:[["trp",3,1],["b6",2,1],["fe",1.5],["b9",1.5],["b12",1],["mg",1],["zn",.5],["epadha",.5]] },
+  { id:"dopamine", n:"Dopamine & noradrenaline (focus, drive)", why:"Tyrosine hydroxylase needs iron and BH4; B6 makes dopamine; copper and vitamin C turn dopamine into noradrenaline.",
+    inputs:[["phe",3,1],["fe",2,1],["b6",2,1],["b9",1],["cu",1],["vitC",1],["b3",.5]] },
+  { id:"insulin", n:"Insulin & blood-sugar control", why:"Zinc packages insulin in the pancreas; magnesium and chromium make cells respond to it; vitamin D supports secretion; fibre slows glucose entry.",
+    inputs:[["zn",2,1],["mg",2,1],["cr",1.5],["vitD",1],["fiber",1.5],["k",.5],["b1",.5],["mn",.5]] },
+  { id:"blood", n:"Red blood cells & oxygen", why:"Haem needs iron and B6; cell division in bone marrow needs folate and B12; copper and vitamin A mobilise stored iron; riboflavin supports iron use.",
+    inputs:[["fe",3,1],["b12",2,1],["b9",2,1],["cu",1],["b6",1],["vitA",.5],["b2",.5],["protein",.5]] },
+  { id:"energy", n:"Cellular energy (ATP)", why:"B1, B2, B3 and B5 run the Krebs cycle and electron chain; iron carries electrons; ATP only works bound to magnesium.",
+    inputs:[["mg",2,1],["b1",2,1],["b2",1.5],["b3",1.5],["b5",1],["fe",1.5],["cu",.5],["carbs",1],["energy",1]] },
+  { id:"bone", n:"Bone building", why:"Calcium and phosphorus are the mineral; vitamin D lets you absorb calcium; vitamin K2 and magnesium direct it into bone; protein forms the matrix.",
+    inputs:[["ca",3,1],["vitD",2,1],["vitK",1.5],["mg",1.5],["p",1],["protein",1],["zn",.5],["mn",.5],["cu",.5]] },
+  { id:"immune", n:"Immune defence", why:"Zinc and vitamin D regulate immune cells; vitamin A maintains mucosal barriers; vitamin C and selenium protect white cells; protein makes antibodies.",
+    inputs:[["zn",2,1],["vitD",2,1],["vitA",1.5],["vitC",1.5],["se",1],["protein",1],["fe",1],["b6",.5],["epadha",.5]] },
+  { id:"collagen", n:"Collagen, skin & gut lining", why:"Vitamin C hydroxylates collagen; copper cross-links it; zinc and vitamin A drive gut and skin repair; lysine and protein supply the chain; threonine builds gut mucus.",
+    inputs:[["vitC",2,1],["protein",2,1],["zn",1.5],["cu",1],["vitA",1],["lys",1],["thr",.5],["mn",.5]] },
+  { id:"antiox", n:"Antioxidant defence (glutathione, SOD)", why:"Glutathione needs cysteine (methionine), selenium and riboflavin to recycle; superoxide dismutase needs zinc, copper and manganese; vitamins C and E protect each other.",
+    inputs:[["met",2,1],["se",2,1],["vitC",1],["vitE",1],["b2",1],["zn",1],["cu",.5],["mn",.5]] },
+  { id:"methyl", n:"Methylation & DNA", why:"Folate and B12 regenerate methionine; B6 and B2 run side pathways; choline is a backup methyl donor. Affects detox, neurotransmitters and homocysteine.",
+    inputs:[["b9",2,1],["b12",2,1],["b6",1],["b2",1],["choline",1.5],["met",1],["zn",.5]] },
+  { id:"nerve", n:"Nerves & brain structure", why:"B12 and copper maintain myelin; thiamin powers neurons; DHA builds membranes; choline makes acetylcholine.",
+    inputs:[["b12",2,1],["b1",1.5],["epadha",2],["choline",1.5],["b6",1],["cu",1],["mg",1],["vitE",.5]] },
+  { id:"muscle", n:"Heart rhythm & muscle", why:"Potassium, sodium, calcium and magnesium set the electrical gradient of every heartbeat and muscle contraction; leucine triggers muscle repair.",
+    inputs:[["k",2,1],["mg",2,1],["ca",1],["na",1],["leu",1],["protein",1],["vitD",.5],["water",1]] },
+  { id:"clotting", n:"Blood clotting", why:"Vitamin K activates clotting factors II, VII, IX and X; calcium binds them to the clot site.",
+    inputs:[["vitK",3,1],["ca",1],["vitC",.5]] },
+  { id:"vision", n:"Vision", why:"Vitamin A forms rhodopsin; zinc releases vitamin A from the liver and runs retinal enzymes; DHA is the main fat of the retina.",
+    inputs:[["vitA",3,1],["zn",1.5],["epadha",1.5],["b2",.5],["vitE",.5]] },
+];
+
+/* ============================================================
+   ABSORPTION MODEL
+   Gut sites, conditions, and severity levels.
+   relative absorption = 1 - Σ dep[site] × impairment[site]   (floored at 0.2)
+   adjusted target = DRI ÷ relative absorption, then clinical-guideline minimums.
+   ============================================================ */
+const SITES = {
+  stomach:  { n:"Stomach", d:"Acid and intrinsic factor (B12, iron, calcium release)" },
+  proximal: { n:"Duodenum & jejunum", d:"Iron, calcium, folate, zinc, most B vitamins, sugars" },
+  distal:   { n:"Ileum", d:"B12, bile-salt recycling, magnesium, vitamin C, fat-soluble vitamins" },
+  pancreas: { n:"Pancreas & bile", d:"Digesting fat and protein; vitamins A, D, E, K" },
+  colon:    { n:"Colon", d:"Water, sodium, potassium, some magnesium" },
+};
+const CONDITIONS = {
+  general:   { n:"General intestinal damage / unspecified", d:"Inflamed or damaged small-intestine lining without a specific diagnosis.", sites:{proximal:.8, distal:.8} },
+  coeliac:   { n:"Coeliac disease (villous atrophy)", d:"Damage is worst in the duodenum and jejunum. Iron, folate, calcium, zinc and vitamin D are most affected.", sites:{proximal:1, distal:.35} },
+  crohns:    { n:"Crohn's (ileum) / ileal resection", d:"Terminal ileum loss affects B12 and bile-salt recycling, which in turn reduces fat and fat-soluble vitamins.", sites:{distal:1, proximal:.3, pancreas:.5} },
+  lowacid:   { n:"Low stomach acid / PPIs / atrophic gastritis / H. pylori", d:"Less acid and intrinsic factor: B12, iron, calcium and magnesium absorption fall.", sites:{stomach:1} },
+  pancreatic:{ n:"Pancreatic insufficiency / bile or gallbladder issues", d:"Fat is poorly digested, so vitamins A, D, E, K and omega-3s are poorly absorbed.", sites:{pancreas:1} },
+  sibo:      { n:"SIBO (bacterial overgrowth)", d:"Bacteria consume B12 and deconjugate bile salts. Folate and vitamin K can actually run high.", sites:{distal:.6, pancreas:.6, proximal:.3} },
+  bariatric: { n:"Gastric bypass / sleeve", d:"Bypassed stomach and duodenum. Guideline minimums from ASMBS 2019 are applied.", sites:{stomach:1, proximal:1, pancreas:.4} },
+  colitis:   { n:"Colitis / chronic diarrhoea", d:"Colon losses of water, sodium, potassium and magnesium.", sites:{colon:1, distal:.2} },
+};
+const LEVELS = {
+  normal:   { n:"Normal", d:"Healthy gut, no known malabsorption", v:0 },
+  mild:     { n:"Mildly reduced", d:"Occasional symptoms, healing or well-controlled", v:.2 },
+  moderate: { n:"Moderately reduced", d:"Ongoing symptoms or partial villous atrophy", v:.4 },
+  severe:   { n:"Severely reduced", d:"Active disease, marked atrophy or resection", v:.65 },
+};
+const FLOOR = 0.2;
+
+function impairment(profile) {
+  const lvl = (LEVELS[profile.absorption] || LEVELS.normal).v;
+  const imp = { stomach:0, proximal:0, distal:0, pancreas:0, colon:0 };
+  if (!lvl) return imp;
+  let conds = (profile.conditions || []).filter(c => CONDITIONS[c]);
+  if (!conds.length) conds = ["general"];
+  for (const c of conds) for (const [s, w] of Object.entries(CONDITIONS[c].sites)) imp[s] = Math.max(imp[s], w * lvl);
+  return imp;
+}
+function relAbsorption(n, imp) {
+  let loss = 0;
+  for (const [s, w] of Object.entries(n.dep || {})) loss += w * (imp[s] || 0);
+  return Math.max(FLOOR, 1 - loss);
+}
+/* Guideline minimums that override the proportional model where clinical guidance exists. */
+function guidelineFloors(profile, imp) {
+  const f = {}; const notes = {};
+  const conds = profile.conditions || [];
+  const lvl = (LEVELS[profile.absorption] || LEVELS.normal).v;
+  const b12route = Math.max(imp.stomach, imp.distal);
+  if (b12route >= 0.35) { f.b12 = 1000; notes.b12 = "Intrinsic-factor route impaired: only ~1% of an oral dose is absorbed by passive diffusion, so 1000 mcg/day oral (or injections) is the standard (NIH ODS; BSH 2014)."; }
+  else if (b12route >= 0.15) { f.b12 = 250; notes.b12 = "Partly impaired B12 route: a 250 mcg+ supplement covers passive absorption (NIH ODS)."; }
+  if (conds.includes("bariatric") && lvl > 0) {
+    Object.assign(f, { vitD:75, b12:Math.max(f.b12||0, 350), b1:12, b9:400, ca:1200, zn:11, cu:2, vitA:1500 });
+    f.fe = (profile.sex==="female" && profile.menstruating) ? 45 : 18;
+    notes.vitD = "ASMBS 2019: at least 3000 IU (75 mcg) after bariatric surgery."; notes.b1 = "ASMBS 2019: at least 12 mg thiamin daily."; notes.fe = "ASMBS 2019: 45–60 mg elemental iron for menstruating patients, 18 mg otherwise.";
+    notes.ca = "ASMBS 2019: 1200–1500 mg (gastric bypass/sleeve), split doses, citrate form."; notes.cu = "ASMBS 2019: 2 mg copper after gastric bypass."; notes.vitA = "ASMBS 2019: 5000–10 000 IU vitamin A.";
+  }
+  return { f, notes };
+}
+
+/* ============================================================
+   STATE
+   ============================================================ */
+const DEFAULT_PROFILE = { sex:"female", age:35, weightKg:70, heightCm:168, activity:1.375, menstruating:true, smoker:false, absorption:"normal", conditions:[], placeholder:true };
+const S = {
+  db:null, sample:null, canWrite:false, uid:null,
+  date: todayStr(), view:"day", tab:"nutrients",
+  profile: { ...DEFAULT_PROFILE }, supplements: [], days: {}, // date -> doc
+  open: new Set(), loaded:false,
+};
+function todayStr(d = new Date()) { const z = n => String(n).padStart(2, "0"); return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}`; }
+function shift(ds, n) { const [y,m,d] = ds.split("-").map(Number); const t = new Date(y, m-1, d); t.setDate(t.getDate()+n); return todayStr(t); }
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+
+function computeProfile(p) {
+  const q = { ...DEFAULT_PROFILE, ...p };
+  const bmr = 10*q.weightKg + 6.25*q.heightCm - 5*q.age + (q.sex==="male" ? 5 : -161);
+  q._kcal = Math.round(bmr * (Number(q.activity) || 1.375));
+  return q;
+}
+
+/* Supplements active on a date and not skipped that day. */
+function suppsFor(date) {
+  const day = S.days[date] || {};
+  const skipped = new Set(day.skippedSupplements || []);
+  return S.supplements.filter(s => s.active !== false && (!s.since || s.since <= date) && (!s.until || s.until >= date) && !skipped.has(s.id));
+}
+function totalsFor(date) {
+  const tot = {}, supp = {}, src = {};
+  const add = (item, from) => {
+    const mult = Number(item.servings ?? 1) || 1;
+    for (const [k, v] of Object.entries(item.nutrients || {})) {
+      const val = (Number(v) || 0) * mult; if (!val) continue;
+      tot[k] = (tot[k] || 0) + val;
+      if (from === "supplement") supp[k] = (supp[k] || 0) + val;
+      (src[k] ||= []).push({ name:item.name, v:val, kind: from });
+    }
+  };
+  for (const it of (S.days[date]?.items || [])) add(it, it.kind === "supplement" ? "supplement" : "food");
+  for (const s of suppsFor(date)) add(s, "supplement");
+  return { tot, supp, src };
+}
+function periodTotals() {
+  if (S.view === "day") return { ...totalsFor(S.date), days:1, logged: (S.days[S.date]?.items?.length || 0) + suppsFor(S.date).length };
+  const tot = {}, supp = {}, src = {}; let days = 0;
+  for (let i = 0; i < 7; i++) {
+    const d = shift(S.date, -i);
+    const hasFood = (S.days[d]?.items || []).length > 0;
+    if (!hasFood) continue;
+    days++;
+    const t = totalsFor(d);
+    for (const [k,v] of Object.entries(t.tot)) tot[k] = (tot[k]||0) + v;
+    for (const [k,v] of Object.entries(t.supp)) supp[k] = (supp[k]||0) + v;
+    for (const [k,arr] of Object.entries(t.src)) (src[k] ||= []).push(...arr);
+  }
+  const n = Math.max(days, 1);
+  for (const k in tot) tot[k] /= n; for (const k in supp) supp[k] /= n;
+  for (const k in src) src[k] = src[k].map(x => ({ ...x, v: x.v / n }));
+  return { tot, supp, src, days, logged: days };
+}
+
+function targets() {
+  const p = computeProfile(S.profile);
+  const imp = impairment(p);
+  const { f, notes } = guidelineFloors(p, imp);
+  const out = {};
+  for (const n of NUTRIENTS) {
+    const base = n.base ? n.base(p) : null;
+    const rel = relAbsorption(n, imp);
+    let adj = base != null ? base / rel : null;
+    let floorNote = null;
+    if (adj != null && f[n.k] && f[n.k] > adj) { adj = f[n.k]; floorNote = notes[n.k]; }
+    out[n.k] = { base, rel, adj, max: n.max ? n.max(p) : null, ul: n.ul ?? null, floorNote, guideNote: notes[n.k] };
+  }
+  return { p, imp, t: out };
+}
+
+/* ============================================================
+   FORMATTING
+   ============================================================ */
+function fmt(v, u) {
+  if (v == null || isNaN(v)) return "–";
+  const a = Math.abs(v);
+  const d = a >= 100 ? 0 : a >= 10 ? 1 : a >= 1 ? 1 : 2;
+  return Number(v).toLocaleString(undefined, { maximumFractionDigits: d, minimumFractionDigits: 0 });
+}
+function stateOf(pct, n, tg, intake, suppIntake) {
+  if (n.info) return "neutral";
+  if (tg.max != null && !tg.adj) return intake > tg.max ? "over" : "good";
+  const ulBasis = n.ulSupp ? suppIntake : intake;
+  if (tg.ul && ulBasis > tg.ul) return "over";
+  if (tg.max != null && intake > tg.max) return "over";
+  if (pct >= 100) return "good"; if (pct >= 70) return "mid"; return "low";
+}
+const COLOR = { low:"var(--low)", mid:"var(--mid)", good:"var(--good)", over:"var(--over)", neutral:"var(--muted)" };
+
+/* ============================================================
+   RENDER
+   ============================================================ */
+function render() {
+  $("date").value = S.date;
+  $("v-day").setAttribute("aria-pressed", S.view === "day"); $("v-week").setAttribute("aria-pressed", S.view === "week");
+  const T = targets(); const P = periodTotals();
+  const lvl = LEVELS[S.profile.absorption] || LEVELS.normal;
+  const chip = $("absorbChip"); chip.innerHTML = `Absorption: <b>${esc(lvl.n)}</b>`; chip.classList.toggle("impaired", lvl.v > 0);
+  renderSummary(T, P); renderNutrients(T, P); renderFunctions(T, P); renderLog(T, P); renderAbsorb(T);
+  for (const t of ["nutrients","functions","log","absorb"]) { $("t-"+t).setAttribute("aria-selected", S.tab === t); $("p-"+t).hidden = S.tab !== t; }
+}
+
+function pctOf(k, T, P) { const tg = T.t[k]; const v = P.tot[k] || 0; return tg.adj ? v / tg.adj * 100 : null; }
+
+function renderSummary(T, P) {
+  const kcal = P.tot.energy || 0, tgt = T.t.energy.adj;
+  const pct = Math.min(kcal / tgt, 1.25);
+  const R = 46, C = 2 * Math.PI * R;
+  const arc = Math.min(pct, 1) * C;
+  const macros = [["protein","Protein"],["carbs","Carbs"],["fat","Fat"]].map(([k, l]) => {
+    const v = P.tot[k] || 0, t = T.t[k].adj, pc = v / t * 100;
+    return `<div class="macro"><div class="label">${l}</div><div class="num">${fmt(v)}<span class="muted small"> / ${fmt(t)} g</span></div>
+      <div class="minibar"><i style="width:${Math.min(pc,100)}%;background:${COLOR[stateOf(pc, BY[k], T.t[k], v, 0)]}"></i></div></div>`;
+  }).join("");
+  const periodLabel = S.view === "day" ? niceDate(S.date) : `7-day average · ${P.days} logged day${P.days===1?"":"s"}`;
+  $("energyPanel").innerHTML = `
+    <svg width="112" height="112" viewBox="0 0 112 112" role="img" aria-label="Energy ${Math.round(kcal)} of ${Math.round(tgt)} kcal">
+      <circle cx="56" cy="56" r="${R}" fill="none" stroke="var(--surface-2)" stroke-width="10"/>
+      <circle cx="56" cy="56" r="${R}" fill="none" stroke="var(--accent)" stroke-width="10" stroke-linecap="round" stroke-dasharray="${arc} ${C}" transform="rotate(-90 56 56)"/>
+      <text x="56" y="54" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="18" font-weight="500" fill="var(--fg)">${Math.round(kcal)}</text>
+      <text x="56" y="72" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="11" fill="var(--muted)">of ${Math.round(tgt)} kcal</text>
+    </svg>
+    <div style="flex:1;min-width:220px;display:grid;gap:10px">
+      <div class="label">${esc(periodLabel)}</div>
+      <div class="macros">${macros}</div>
+    </div>`;
+
+  const scored = NUTRIENTS.filter(n => !n.info && T.t[n.k].adj && n.k !== "energy");
+  const rows = scored.map(n => { const v = P.tot[n.k] || 0; const pc = v / T.t[n.k].adj * 100; return { n, pc, st: stateOf(pc, n, T.t[n.k], v, P.supp[n.k] || 0) }; });
+  const met = rows.filter(r => r.pc >= 100).length;
+  const low = rows.filter(r => r.st === "low" && (r.n.vit || r.n.min || ["epadha","fiber","protein"].includes(r.n.k))).sort((a,b) => a.pc - b.pc).slice(0, 8);
+  const over = NUTRIENTS.filter(n => { const tg = T.t[n.k]; const v = P.tot[n.k] || 0; const s = P.supp[n.k] || 0; return (tg.ul && (n.ulSupp ? s : v) > tg.ul) || (tg.max && v > tg.max); });
+  const fnScores = FUNCTIONS.map(f => fnScore(f, T, P)).sort((a,b) => a.score - b.score);
+  $("flagPanel").innerHTML = !P.logged ? `<div><div class="label">Targets met</div><p class="muted" style="margin:6px 0 0">Nothing logged for this ${S.view === "day" ? "day" : "week"} yet. Tell Claude what you ate, or use <b>Food &amp; supplements → Add with Claude</b>.</p></div>` : `
+    <div class="row"><div><div class="label">Targets met</div><div class="scorebig num">${met}<span class="muted" style="font-size:1rem"> / ${rows.length}</span></div></div>
+      <div style="text-align:right"><div class="label">Weakest body function</div><div><b>${esc(fnScores[0].f.n)}</b></div><div class="small muted">${Math.round(fnScores[0].score)}% supplied · limited by ${esc(BY[fnScores[0].limit].n)}</div></div></div>
+    <div><div class="label" style="margin-bottom:4px">Lowest</div><div class="flagrow">${low.length ? low.map(r => `<span class="pill low">${esc(r.n.n)} ${Math.round(r.pc)}%</span>`).join("") : `<span class="pill good">No major gaps</span>`}</div></div>
+    ${over.length ? `<div><div class="label" style="margin-bottom:4px">Above upper limit</div><div class="flagrow">${over.map(n => `<span class="pill over">${esc(n.n)}</span>`).join("")}</div></div>` : ""}`;
+}
+function niceDate(ds) { const [y,m,d] = ds.split("-").map(Number); const t = new Date(y, m-1, d); const lab = ds === todayStr() ? "Today · " : ""; return lab + t.toLocaleDateString(undefined, { weekday:"long", day:"numeric", month:"long" }); }
+
+function renderNutrients(T, P) {
+  let html = "";
+  for (const g of GROUPS) {
+    const list = NUTRIENTS.filter(n => n.g === g);
+    html += `<div class="group"><h2>${esc(g)}</h2>`;
+    for (const n of list) {
+      const tg = T.t[n.k]; const v = P.tot[n.k] || 0; const sv = P.supp[n.k] || 0;
+      const ref = tg.adj ?? tg.max;
+      const pc = ref ? v / ref * 100 : null;
+      const st = stateOf(pc ?? 0, n, tg, v, sv);
+      const fill = pc == null ? 0 : Math.min(pc, 100);
+      const baseTick = tg.base && tg.adj && tg.adj > tg.base * 1.01 ? (tg.base / tg.adj * 100) : null;
+      const open = S.open.has(n.k);
+      const tileCls = n.min ? "mineral" : n.vit ? "vitamin" : "";
+      const targetTxt = n.info ? "info only" : tg.adj ? `${fmt(tg.adj)} ${n.u}` : tg.max ? `≤ ${fmt(tg.max)} ${n.u}` : "";
+      html += `<button class="nrow" data-k="${n.k}" aria-expanded="${open}">
+        <span class="tile ${tileCls}">${esc(n.sym)}</span>
+        <span class="nname"><b>${esc(n.n)}</b><span>${fmt(v)} / ${esc(targetTxt)}</span></span>
+        <span class="bar" aria-hidden="true"><i style="width:${fill}%;background:${COLOR[st]}"></i>${baseTick != null ? `<span class="tick" style="left:${baseTick}%" title="Standard RDA"></span>` : ""}</span>
+        <span class="pct" style="color:${COLOR[st]}">${pc == null ? "–" : Math.round(pc) + "%"}</span>
+      </button>`;
+      if (open) html += nutrientDetail(n, tg, v, sv, P);
+    }
+    html += `</div>`;
+  }
+  html += `<p class="muted small" style="margin-top:20px">Bars fill to your <b>absorption-adjusted</b> target. A dark tick marks the standard RDA when your target is higher. Tap any nutrient for what it does, where today's amount came from, and the maths.</p>`;
+  $("p-nutrients").innerHTML = html;
+}
+function nutrientDetail(n, tg, v, sv, P) {
+  const srcs = (P.src[n.k] || []).slice().sort((a,b) => b.v - a.v).slice(0, 6);
+  const fns = FUNCTIONS.filter(f => f.inputs.some(i => i[0] === n.k)).map(f => f.n);
+  const sitesTxt = Object.entries(n.dep || {}).sort((a,b) => b[1]-a[1]).map(([s,w]) => `${SITES[s].n} ${Math.round(w*100)}%`).join(", ");
+  return `<div class="detail">
+    <div>${esc(n.uses)}</div>
+    ${fns.length ? `<div><span class="label">Feeds into</span> <span class="small">${fns.map(esc).join(" · ")}</span></div>` : ""}
+    <dl class="kv">
+      ${tg.base != null ? `<dt>Standard DRI</dt><dd>${fmt(tg.base)} ${esc(n.u)}</dd>` : ""}
+      ${tg.base != null ? `<dt>Your absorption</dt><dd>${Math.round(tg.rel*100)}% of normal${sitesTxt ? ` <span class="muted">(depends on ${esc(sitesTxt)})</span>` : ""}</dd>` : ""}
+      ${tg.adj != null ? `<dt>Your target</dt><dd>${fmt(tg.adj)} ${esc(n.u)}${tg.floorNote ? " (guideline minimum)" : ""}</dd>` : ""}
+      ${tg.max != null ? `<dt>Upper guide</dt><dd>${fmt(tg.max)} ${esc(n.u)}</dd>` : ""}
+      ${tg.ul != null ? `<dt>Upper limit (UL)</dt><dd>${fmt(tg.ul)} ${esc(n.u)}${n.ulSupp ? " from supplements" : ""}</dd>` : ""}
+      ${sv ? `<dt>From supplements</dt><dd>${fmt(sv)} ${esc(n.u)}</dd>` : ""}
+    </dl>
+    ${tg.floorNote ? `<div class="small">${esc(tg.floorNote)}</div>` : ""}
+    ${tg.ul && tg.adj && tg.adj > tg.ul ? `<div class="small" style="color:var(--over)">Your adjusted target is above the standard UL. ULs are set for healthy absorption; going above them in malabsorption should be guided by blood tests and a clinician.</div>` : ""}
+    ${srcs.length ? `<div><span class="label">Top sources</span><ul class="small">${srcs.map(s => `<li>${esc(s.name)} — <span class="mono">${fmt(s.v)} ${esc(n.u)}</span>${s.kind === "supplement" ? " (supplement)" : ""}</li>`).join("")}</ul></div>` : `<div class="small muted">No sources logged.</div>`}
+  </div>`;
+}
+
+function fnScore(f, T, P) {
+  let wsum = 0, acc = 0, minCore = 100;
+  const parts = f.inputs.map(([k, w, core]) => {
+    const tg = T.t[k]; const pc = tg.adj ? Math.min((P.tot[k] || 0) / tg.adj * 100, 100) : 100;
+    wsum += w; acc += w * pc;
+    if (core && pc < minCore) minCore = pc;
+    return { k, w, core, pc };
+  });
+  const mean = acc / wsum;
+  // Rate-limiting cofactors cap the pathway (Liebig's law), blended with the weighted average of all inputs.
+  const score = 0.5 * minCore + 0.5 * mean;
+  return { f, score, parts, limit: parts.slice().sort((a,b) => a.pc - b.pc)[0].k };
+}
+function fnLabel(s) { return s >= 90 ? ["good","Well supplied"] : s >= 70 ? ["mid","Mostly supplied"] : s >= 45 ? ["low","Constrained"] : ["over","Under-supplied"]; }
+function renderFunctions(T, P) {
+  const cards = FUNCTIONS.map(f => {
+    const r = fnScore(f, T, P); const [cls, lab] = fnLabel(r.score);
+    const R = 22, C = 2*Math.PI*R;
+    return `<article class="panel fn">
+      <header><h3>${esc(f.n)}</h3><span class="pill ${cls}">${lab}</span></header>
+      <div class="gauge">
+        <svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="${R}" fill="none" stroke="var(--surface-2)" stroke-width="6"/>
+        <circle cx="28" cy="28" r="${R}" fill="none" stroke="${COLOR[cls]}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${r.score/100*C} ${C}" transform="rotate(-90 28 28)"/></svg>
+        <div><div class="scorebig num" style="font-size:1.5rem">${Math.round(r.score)}%</div><div class="small muted">raw-material supply</div></div>
+      </div>
+      ${r.score < 90 ? `<div class="limit">Limited by <b>${esc(BY[r.limit].n)}</b> (${Math.round(r.parts.find(p => p.k === r.limit).pc)}% of target)</div>` : ""}
+      <p class="why">${esc(f.why)}</p>
+      <div class="inputs">${r.parts.slice().sort((a,b) => b.w - a.w).map(p => {
+        const st = p.pc >= 100 ? "good" : p.pc >= 70 ? "mid" : "low";
+        return `<div class="inp"><span>${esc(BY[p.k].n)}${p.core ? ' <span class="muted" title="Rate-limiting">●</span>' : ""}</span><span class="minibar"><i style="width:${p.pc}%;background:${COLOR[st]}"></i></span><span class="num">${Math.round(p.pc)}%</span></div>`;
+      }).join("")}</div>
+    </article>`;
+  }).join("");
+  $("p-functions").innerHTML = `<div class="stack">
+    <p class="muted small prose">Each card shows how well today's intake supplies the raw materials and cofactors a body system needs, based on your absorption-adjusted targets. Inputs marked ● are rate-limiting: the pathway can only run as fast as its scarcest essential input, so the score blends the lowest of those with the weighted average of all inputs. This estimates <b>supply</b>, not your actual hormone levels; blood tests measure those.</p>
+    <div class="fngrid">${cards}</div></div>`;
+}
+
+function renderLog(T, P) {
+  const day = S.days[S.date] || {};
+  const items = day.items || [];
+  const skipped = new Set(day.skippedSupplements || []);
+  const activeSupps = S.supplements.filter(s => s.active !== false && (!s.since || s.since <= S.date) && (!s.until || s.until >= S.date));
+  const kindLetter = { food:"F", drink:"D", supplement:"S" };
+  const canAsk = !!S.sample && S.canWrite;
+  $("p-log").innerHTML = `<div class="log">
+    <div class="panel addbox">
+      <div class="row"><h2>Add with Claude</h2><span class="small muted">Logs to ${esc(niceDate(S.date))}</span></div>
+      ${canAsk ? `<label class="small muted" for="addText">Describe what you ate or drank, with rough amounts. Claude estimates every nutrient.</label>
+      <textarea id="addText" placeholder="e.g. 2 scrambled eggs with butter, 1 slice sourdough, flat white with oat milk"></textarea>
+      <div class="addrow"><button class="btn" id="addBtn">Estimate &amp; add</button><span class="small muted" id="addMsg"></span></div>`
+      : `<p class="small muted" style="margin:0">Tell Claude in chat what you've eaten, drunk or started taking, and it will log it here. ${S.sample ? "" : "(In-page entry needs the Claude app or claude.ai.)"}</p>`}
+    </div>
+    <div class="panel">
+      <div class="row" style="margin-bottom:6px"><h2>Logged ${S.view==="week" ? "on " + esc(niceDate(S.date)) : ""}</h2><span class="small muted">${items.length} item${items.length===1?"":"s"}</span></div>
+      ${items.length ? `<div class="items">${items.map(it => `<div class="item">
+          <span class="k ${esc(it.kind||"food")}" title="${esc(it.kind||"food")}">${kindLetter[it.kind] || "F"}</span>
+          <div class="nm"><b>${esc(it.name)}</b>${it.example ? ' <span class="pill neutral">example</span>' : ""}<div>${esc(it.amount || "")}${it.meal ? " · " + esc(it.meal) : ""}</div></div>
+          <span class="num small">${fmt((it.nutrients?.energy || 0) * (it.servings ?? 1))} kcal</span>
+          ${S.canWrite ? `<button class="x" data-del="${esc(it.id)}" aria-label="Remove ${esc(it.name)}">Remove</button>` : "<span></span>"}
+        </div>`).join("")}</div>` : `<div class="empty">Nothing logged for this day yet.</div>`}
+    </div>
+    <div class="panel">
+      <div class="row" style="margin-bottom:6px"><h2>Daily supplements</h2><span class="small muted">Counted automatically every day</span></div>
+      ${activeSupps.length ? `<div class="items">${activeSupps.map(s => `<div class="item">
+          <span class="k supplement">S</span>
+          <div class="nm"><b>${esc(s.name)}</b><div>${esc(s.dose || "")}${s.since ? " · since " + esc(s.since) : ""}</div></div>
+          <span class="num small">${Object.keys(s.nutrients||{}).length} nutrients</span>
+          ${S.canWrite ? `<button class="toggle ${skipped.has(s.id) ? "off" : ""}" data-skip="${esc(s.id)}" aria-pressed="${!skipped.has(s.id)}">${skipped.has(s.id) ? "Skipped today" : "Taken"}</button>` : "<span></span>"}
+        </div>`).join("")}</div>` : `<div class="empty">No daily supplements yet. Tell Claude which ones you take (brand and dose) and they'll be added here.</div>`}
+    </div>
+  </div>`;
+}
+
+function renderAbsorb(T) {
+  const p = S.profile; const imp = T.imp;
+  const changed = NUTRIENTS.filter(n => T.t[n.k].base != null && T.t[n.k].adj > T.t[n.k].base * 1.005).sort((a,b) => (T.t[b.k].adj/T.t[b.k].base) - (T.t[a.k].adj/T.t[a.k].base));
+  const dis = S.canWrite ? "" : "disabled";
+  $("p-absorb").innerHTML = `<div class="stack">
+    <div class="panel stack">
+      <div class="row"><h2>Your profile</h2><span class="saved" id="savedMsg"></span></div>
+      ${p.placeholder ? `<div class="status warn">These are placeholder values. Set your own so the targets are right for you.</div>` : ""}
+      <div class="form">
+        <label class="field"><span class="label">Sex</span><select id="f-sex" ${dis}><option value="female">Female</option><option value="male">Male</option></select></label>
+        <label class="field"><span class="label">Age</span><input id="f-age" type="number" min="14" max="110" ${dis}></label>
+        <label class="field"><span class="label">Weight (kg)</span><input id="f-weightKg" type="number" min="30" max="250" step="0.5" ${dis}></label>
+        <label class="field"><span class="label">Height (cm)</span><input id="f-heightCm" type="number" min="120" max="230" ${dis}></label>
+        <label class="field"><span class="label">Activity</span><select id="f-activity" ${dis}><option value="1.2">Sedentary</option><option value="1.375">Light</option><option value="1.55">Moderate</option><option value="1.725">Very active</option></select></label>
+        <label class="field"><span class="label">Periods</span><select id="f-menstruating" ${dis}><option value="true">Menstruating</option><option value="false">Not menstruating</option></select></label>
+        <label class="field"><span class="label">Smoker</span><select id="f-smoker" ${dis}><option value="false">No</option><option value="true">Yes (+35 mg vit C)</option></select></label>
+      </div>
+      <div class="small muted">Energy target: <span class="mono">${T.p._kcal} kcal</span> (Mifflin-St Jeor × activity).</div>
+    </div>
+
+    <div class="panel stack">
+      <h2>Absorption ability</h2>
+      <div class="levels">${Object.entries(LEVELS).map(([k, l]) => `<button class="level" data-level="${k}" aria-pressed="${p.absorption === k}" ${dis}><b>${esc(l.n)}</b><span>${esc(l.d)}</span></button>`).join("")}</div>
+      <div><div class="label" style="margin-bottom:6px">Cause (select any that apply)</div>
+        <div class="conds">${Object.entries(CONDITIONS).map(([k, c]) => `<label class="cond"><input type="checkbox" data-cond="${k}" ${(p.conditions||[]).includes(k) ? "checked" : ""} ${dis}><b>${esc(c.n)}</b><span>${esc(c.d)}</span></label>`).join("")}</div>
+      </div>
+      <div><div class="label" style="margin-bottom:6px">Estimated function by gut region</div>
+        <div class="sites">${Object.entries(SITES).map(([k, s]) => { const f = Math.round((1 - imp[k]) * 100); const st = f >= 90 ? "good" : f >= 70 ? "mid" : "low";
+          return `<div class="site"><b>${esc(s.n)}</b><span class="num" style="color:${COLOR[st]}">${f}%</span><span class="muted">${esc(s.d)}</span></div>`; }).join("")}</div>
+      </div>
+      ${changed.length ? `<div class="tablewrap"><table><thead><tr><th>Nutrient</th><th class="num">Standard</th><th class="num">Absorbed</th><th class="num">Your target</th><th>Basis</th></tr></thead><tbody>
+        ${changed.map(n => { const tg = T.t[n.k]; return `<tr><td>${esc(n.n)}</td><td class="num">${fmt(tg.base)} ${esc(n.u)}</td><td class="num">${Math.round(tg.rel*100)}%</td><td class="num"><b>${fmt(tg.adj)}</b> ${esc(n.u)}</td><td class="small muted">${tg.floorNote ? "Clinical guideline" : "DRI ÷ absorption"}</td></tr>`; }).join("")}
+      </tbody></table></div>` : `<p class="small muted" style="margin:0">With normal absorption your targets are the standard Dietary Reference Intakes.</p>`}
+    </div>
+
+    <div class="panel prose">
+      <h2>How the absorption maths works</h2>
+      <p>Each nutrient is absorbed in particular parts of the gut. Iron and folate are taken up mainly in the duodenum and jejunum, B12 needs stomach acid plus the terminal ileum, and vitamins A, D, E and K need pancreatic enzymes and bile to form micelles. Every nutrient carries a dependency weight for each region, drawn from human absorption physiology.</p>
+      <p>Your condition sets which regions are affected, and your severity sets how much. The model estimates the fraction you absorb compared with a healthy gut: <span class="mono">absorption = 1 − Σ (dependency × impairment)</span>. Your target is then <span class="mono">DRI ÷ absorption</span>, so you aim to absorb the same amount a healthy person would. Where clinical guidelines set a specific dose, such as 1000 mcg oral B12 when intrinsic factor is impaired or the ASMBS post-bariatric minimums, the higher of the two is used.</p>
+      <p>These are estimates for planning. Real absorption varies with the food matrix, supplement form (e.g. magnesium glycinate vs oxide, iron bisglycinate vs sulfate), dose splitting and individual disease activity. Blood markers are the real check: ferritin, active B12 or MMA, folate, 25-OH vitamin D, zinc, magnesium, and PTH. Discuss doses above the UL with your clinician.</p>
+      <p class="small muted">Sources: US National Academies Dietary Reference Intakes (2000–2019 reports) and NIH Office of Dietary Supplements fact sheets; WHO/FAO/UNU 2007 amino-acid requirements; EFSA 2010 omega-3 reference values; ASMBS Integrated Health Nutritional Guidelines 2019 (Mechanick et al., SOARD); British Society of Gastroenterology coeliac guidelines (Ludvigsson et al., Gut 2014); ESPEN guideline on clinical nutrition in IBD (Bischoff et al., 2023); British Society for Haematology B12 and folate guideline (Devalia et al., 2014).</p>
+    </div>
+  </div>`;
+  const set = (id, v) => { const el = $(id); if (el) el.value = String(v); };
+  set("f-sex", p.sex); set("f-age", p.age); set("f-weightKg", p.weightKg); set("f-heightCm", p.heightCm); set("f-activity", p.activity); set("f-menstruating", !!p.menstruating); set("f-smoker", !!p.smoker);
+}
+
+/* ============================================================
+   EVENTS
+   ============================================================ */
+document.addEventListener("click", async e => {
+  const t = e.target.closest("button, input");
+  if (!t) return;
+  if (t.id === "prev") { S.date = shift(S.date, -1); render(); }
+  else if (t.id === "next") { S.date = shift(S.date, 1); render(); }
+  else if (t.id === "today") { S.date = todayStr(); render(); }
+  else if (t.id === "v-day") { S.view = "day"; render(); }
+  else if (t.id === "v-week") { S.view = "week"; render(); }
+  else if (t.id === "absorbChip") { S.tab = "absorb"; render(); }
+  else if (t.id && t.id.startsWith("t-")) { S.tab = t.id.slice(2); render(); try { localStorage.setItem("tab", S.tab); } catch {} }
+  else if (t.classList.contains("nrow")) { const k = t.dataset.k; S.open.has(k) ? S.open.delete(k) : S.open.add(k); render(); }
+  else if (t.dataset.level) { saveProfile({ absorption: t.dataset.level }); }
+  else if (t.dataset.cond) { const c = new Set(S.profile.conditions || []); t.checked ? c.add(t.dataset.cond) : c.delete(t.dataset.cond); saveProfile({ conditions:[...c] }); }
+  else if (t.dataset.del) { removeItem(t.dataset.del); }
+  else if (t.dataset.skip) { toggleSkip(t.dataset.skip); }
+  else if (t.id === "addBtn") { addWithClaude(); }
+});
+document.addEventListener("change", e => {
+  const id = e.target.id; if (!id || !id.startsWith("f-")) return;
+  const key = id.slice(2); let v = e.target.value;
+  if (["age","weightKg","heightCm","activity"].includes(key)) v = Number(v);
+  if (key === "menstruating" || key === "smoker") v = v === "true";
+  saveProfile({ [key]: v, placeholder:false });
+});
+$("date").addEventListener("change", e => { if (e.target.value) { S.date = e.target.value; render(); } });
+
+let profileWrite = Promise.resolve();
+function saveProfile(patch) {
+  S.profile = { ...S.profile, ...patch }; render();
+  if (!S.db || !S.canWrite) return;
+  const body = { ...S.profile };
+  profileWrite = profileWrite.then(() => S.db.doc("config/profile").set(body)).then(() => { const m = $("savedMsg"); if (m) m.textContent = "Saved"; })
+    .catch(err => setStatus("Couldn't save your profile: " + (err?.message || err?.code), true));
+}
+let dayWrite = Promise.resolve();
+function writeDay(date, doc) {
+  S.days[date] = doc; render();
+  if (!S.db || !S.canWrite) return;
+  dayWrite = dayWrite.then(() => S.db.doc("days/" + date).set(doc)).catch(err => setStatus("Couldn't save the day: " + (err?.message || err?.code), true));
+}
+function removeItem(id) { const d = S.days[S.date] || { date:S.date, items:[] }; writeDay(S.date, { ...d, items:(d.items||[]).filter(i => i.id !== id) }); }
+function toggleSkip(id) { const d = S.days[S.date] || { date:S.date, items:[] }; const s = new Set(d.skippedSupplements || []); s.has(id) ? s.delete(id) : s.add(id); writeDay(S.date, { ...d, date:S.date, items:d.items||[], skippedSupplements:[...s] }); }
+
+async function addWithClaude() {
+  const ta = $("addText"), btn = $("addBtn"), msg = $("addMsg");
+  const text = ta.value.trim(); if (!text) { msg.textContent = "Type what you ate first."; return; }
+  btn.disabled = true; msg.textContent = "Estimating nutrients…";
+  const keys = NUTRIENTS.map(n => `${n.k} (${n.n}, ${n.u})`).join("; ");
+  const prompt = `You are a nutrition database like USDA FoodData Central / UK CoFID. Estimate nutrients for each food, drink or supplement in this description: """${text}"""
+
+Reply with only JSON: {"items":[{"name":"short name","kind":"food|drink|supplement","amount":"portion as eaten, e.g. 2 large eggs (100 g)","nutrients":{...}}]}
+Nutrient keys and units (use these exact keys, numeric values for the whole portion, omit zeros): ${keys}.
+Water includes the water in foods. Amino acids in grams. For supplements use elemental amounts from the dose stated. Use typical portion sizes when amounts are vague.`;
+  try {
+    const out = await S.sample.json(prompt, { modelTier:"default" });
+    const items = Array.isArray(out?.items) ? out.items : [];
+    if (!items.length) throw { message:"Claude didn't return any items. Try describing the food differently." };
+    const clean = items.map(it => ({ id: "i" + Date.now().toString(36) + Math.random().toString(36).slice(2,6), name: String(it.name || "Item").slice(0, 120),
+      kind: ["food","drink","supplement"].includes(it.kind) ? it.kind : "food", amount: String(it.amount || "").slice(0, 120),
+      nutrients: Object.fromEntries(Object.entries(it.nutrients || {}).filter(([k, v]) => BY[k] && isFinite(Number(v))).map(([k, v]) => [k, Number(v)])), addedAt: new Date().toISOString() }));
+    const d = S.days[S.date] || { date:S.date, items:[] };
+    writeDay(S.date, { ...d, date:S.date, items:[...(d.items||[]), ...clean] });
+    ta.value = ""; msg.textContent = `Added ${clean.length} item${clean.length===1?"":"s"}.`;
+  } catch (err) {
+    msg.textContent = err?.code === "not_granted" ? "Claude access was declined for this page." : (err?.message || "Couldn't estimate that. Try again.");
+  } finally { btn.disabled = false; }
+}
+
+function setStatus(text, warn) { const s = $("status"); if (!text) { s.hidden = true; return; } s.hidden = false; s.textContent = text; s.classList.toggle("warn", !!warn); }
+
+/* ============================================================
+   BOOT
+   ============================================================ */
+try { const t = localStorage.getItem("tab"); if (t && ["nutrients","functions","log","absorb"].includes(t)) S.tab = t; } catch {}
+render();
+(async () => {
+  const c = window.claude;
+  if (!c?.use) { setStatus("Open this page on claude.ai or in the Claude app to see your log.", true); return; }
+  const [db, user, sample] = await Promise.all([c.use("db"), c.use("user"), c.use("sample")]);
+  S.sample = sample;
+  if (!db) { setStatus("Your log isn't available in this view. Sign in on claude.ai to see it.", true); return; }
+  S.db = db;
+  const cw = user ? await user.can("data.write") : null;
+  S.canWrite = cw !== false;
+  const timer = setTimeout(() => setStatus("Your log can't be reached yet. It will appear when the connection returns.", true), 10000);
+  const done = () => { clearTimeout(timer); setStatus(null); };
+  db.doc("config/profile").onSnapshot(s => { if (s.exists) S.profile = { ...DEFAULT_PROFILE, ...s.data() }; if (!s.metadata.fromCache) done(); render(); }, err => { clearTimeout(timer); setStatus("Couldn't load profile: " + err.message, true); });
+  db.doc("config/supplements").onSnapshot(s => { S.supplements = s.exists ? (s.data().items || []) : []; render(); }, () => {});
+  db.collection("days").onSnapshot(q => { const m = {}; for (const d of q.docs) m[d.id] = d.data(); S.days = m; if (!q.metadata.fromCache) done(); render(); }, err => { clearTimeout(timer); setStatus("Couldn't load your log: " + err.message, true); });
+})();
+</script>
