@@ -228,6 +228,10 @@ const NUTRIENTS = [
     base:p=>p._kcal, uses:"Fuel for every cell. Chronic shortfall lowers thyroid output (T3), sex hormones and bone formation." },
   { k:"water", n:"Water", u:"ml", g:"General", sym:"H₂O", dep:{colon:.4, distal:.1}, base:p=>M(p)?3700:2700,
     uses:"Total water from food and drink. Blood volume, temperature control, kidney clearance, joint lubrication." },
+  { k:"caffeine", n:"Caffeine", u:"mg", g:"General", sym:"Caf", dep:{}, base:null, max:p=>400,
+    uses:"Blocks adenosine receptors, masking sleep pressure without clearing it. Half-life about 5 h. Upper guide 400 mg/day (EFSA); 200 mg in pregnancy." },
+  { k:"alcohol", n:"Alcohol", u:"g", g:"General", sym:"EtOH", dep:{}, base:null, max:p=>16,
+    uses:"Shown against the UK low-risk guide (14 units a week ≈ 16 g a day). Suppresses REM sleep and depletes B1, folate, magnesium and zinc." },
   // ---- Carbohydrates
   { k:"carbs", n:"Carbohydrates", u:"g", g:"Carbohydrates", sym:"C", dep:{proximal:.3, pancreas:.1}, base:p=>Math.max(130, p._kcal*0.5/4),
     uses:"Main brain fuel (glucose). Spares protein; supports thyroid T4→T3 conversion and glycogen stores." },
@@ -433,7 +437,7 @@ const S = {
   db:null, sample:null, canWrite:false, uid:null,
   date: todayStr(), view:"day", tab:"nutrients",
   profile: { ...DEFAULT_PROFILE }, supplements: [], days: {}, // date -> doc
-  open: new Set(), loaded:false,
+  open: new Set(), loaded:false, sleep: {},
 };
 function todayStr(d = new Date()) { const z = n => String(n).padStart(2, "0"); return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}`; }
 function shift(ds, n) { const [y,m,d] = ds.split("-").map(Number); const t = new Date(y, m-1, d); t.setDate(t.getDate()+n); return todayStr(t); }
@@ -566,12 +570,29 @@ function renderSummary(T, P) {
   const low = rows.filter(r => r.st === "low" && (r.n.vit || r.n.min || ["epadha","fiber","protein"].includes(r.n.k))).sort((a,b) => a.pc - b.pc).slice(0, 8);
   const over = NUTRIENTS.filter(n => { const tg = T.t[n.k]; const v = P.tot[n.k] || 0; const s = P.supp[n.k] || 0; return (tg.ul && (n.ulSupp ? s : v) > tg.ul) || (tg.max && v > tg.max); });
   const fnScores = FUNCTIONS.map(f => fnScore(f, T, P)).sort((a,b) => a.score - b.score);
-  $("flagPanel").innerHTML = !P.logged ? `<div><div class="label">Targets met</div><p class="muted" style="margin:6px 0 0">Nothing logged for this ${S.view === "day" ? "day" : "week"} yet. Tell Claude what you ate, or use <b>Food &amp; supplements → Add with Claude</b>.</p></div>` : `
+  const sl = S.sleep[S.date];
+  const sleepHtml = sl ? `<div class="row" style="border-top:1px solid var(--line);padding-top:10px"><div><div class="label">Last night's sleep</div><div><b class="num">${fmtH(sl.tstH)}</b> <span class="muted small">of ${fmtH(sl.needH)} need · debt ${fmtH(sl.debtH)}</span></div></div><a class="small" href="${SLEEP_URL}" target="_blank" rel="noopener">Open Sleep Ledger</a></div>` :
+    `<div class="small muted" style="border-top:1px solid var(--line);padding-top:10px">No sleep synced for this day. <a href="${SLEEP_URL}" target="_blank" rel="noopener">Open Sleep Ledger</a></div>`;
+  $("flagPanel").innerHTML = !P.logged ? `<div><div class="label">Targets met</div><p class="muted" style="margin:6px 0 0">Nothing logged for this ${S.view === "day" ? "day" : "week"} yet. Tell Claude what you ate, or use <b>Food &amp; supplements → Add with Claude</b>.</p></div>${sleepHtml}` : `
     <div class="row"><div><div class="label">Targets met</div><div class="scorebig num">${met}<span class="muted" style="font-size:1rem"> / ${rows.length}</span></div></div>
       <div style="text-align:right"><div class="label">Weakest body function</div><div><b>${esc(fnScores[0].f.n)}</b></div><div class="small muted">${Math.round(fnScores[0].score)}% supplied · limited by ${esc(BY[fnScores[0].limit].n)}</div></div></div>
     <div><div class="label" style="margin-bottom:4px">Lowest</div><div class="flagrow">${low.length ? low.map(r => `<span class="pill low">${esc(r.n.n)} ${Math.round(r.pc)}%</span>`).join("") : `<span class="pill good">No major gaps</span>`}</div></div>
-    ${over.length ? `<div><div class="label" style="margin-bottom:4px">Above upper limit</div><div class="flagrow">${over.map(n => `<span class="pill over">${esc(n.n)}</span>`).join("")}</div></div>` : ""}`;
+    ${over.length ? `<div><div class="label" style="margin-bottom:4px">Above upper limit</div><div class="flagrow">${over.map(n => `<span class="pill over">${esc(n.n)}</span>`).join("")}</div></div>` : ""}${sleepHtml}`;
 }
+const SLEEP_URL = "https://claude.ai/artifact/PGwe4ebLSMRKKKmk6a4mEn";
+function fmtH(h) { if (h == null || isNaN(h)) return "–"; const H = Math.floor(h), M = Math.round((h - H) * 60); return `${H}h ${String(M).padStart(2, "0")}m`; }
+/* How short sleep affects each body function, independent of nutrient supply. */
+const SLEEP_FX = {
+  thyroid: "Sleep loss disturbs the night-time TSH surge, and chronic restriction lowers it (Kessler 2010).",
+  sex: "A week of 5 h nights lowered testosterone 10–15% (Leproult & Van Cauter 2011).",
+  adrenal: "Evening cortisol runs 37–45% higher after sleep loss (Leproult 1997).",
+  serotonin: "Short sleep blunts melatonin timing and raises emotional reactivity (Yoo 2007).",
+  insulin: "4 nights of 4.5 h cut insulin sensitivity 16% (Broussard 2012).",
+  immune: "Sleeping under 6 h raised cold risk 4.2× (Prather 2015).",
+  energy: "Short sleep lowers daytime energy expenditure efficiency and raises appetite 24% (Spiegel 2004).",
+  collagen: "Growth hormone for tissue repair is released mainly in early deep sleep (Van Cauter 2000).",
+  nerve: "One night without sleep raised brain amyloid-β about 5% (Shokri-Kojori 2018).",
+};
 function niceDate(ds) { const [y,m,d] = ds.split("-").map(Number); const t = new Date(y, m-1, d); const lab = ds === todayStr() ? "Today · " : ""; return lab + t.toLocaleDateString(undefined, { weekday:"long", day:"numeric", month:"long" }); }
 
 function renderNutrients(T, P) {
@@ -648,6 +669,8 @@ function renderFunctions(T, P) {
         <circle cx="28" cy="28" r="${R}" fill="none" stroke="${COLOR[cls]}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${r.score/100*C} ${C}" transform="rotate(-90 28 28)"/></svg>
         <div><div class="scorebig num" style="font-size:1.5rem">${Math.round(r.score)}%</div><div class="small muted">raw-material supply</div></div>
       </div>
+      ${(() => { const sl = S.sleep[S.date]; if (!sl || !SLEEP_FX[f.id] || (sl.tstH >= sl.needH - 0.5 && sl.debtH < 2)) return "";
+        return `<div class="limit" style="color:var(--low)">Sleep: ${fmtH(sl.tstH)} last night, ${fmtH(sl.debtH)} debt. ${esc(SLEEP_FX[f.id])}</div>`; })()}
       ${r.score < 90 ? `<div class="limit">Limited by <b>${esc(BY[r.limit].n)}</b> (${Math.round(r.parts.find(p => p.k === r.limit).pc)}% of target)</div>` : ""}
       <p class="why">${esc(f.why)}</p>
       <div class="inputs">${r.parts.slice().sort((a,b) => b.w - a.w).map(p => {
@@ -680,7 +703,7 @@ function renderLog(T, P) {
       <div class="row" style="margin-bottom:6px"><h2>Logged ${S.view==="week" ? "on " + esc(niceDate(S.date)) : ""}</h2><span class="small muted">${items.length} item${items.length===1?"":"s"}</span></div>
       ${items.length ? `<div class="items">${items.map(it => `<div class="item">
           <span class="k ${esc(it.kind||"food")}" title="${esc(it.kind||"food")}">${kindLetter[it.kind] || "F"}</span>
-          <div class="nm"><b>${esc(it.name)}</b>${it.example ? ' <span class="pill neutral">example</span>' : ""}<div>${esc(it.amount || "")}${it.meal ? " · " + esc(it.meal) : ""}</div></div>
+          <div class="nm"><b>${esc(it.name)}</b>${it.example ? ' <span class="pill neutral">example</span>' : ""}<div>${esc(it.amount || "")}${it.meal ? " · " + esc(it.meal) : ""}${it.time ? " · " + esc(it.time) : ""}</div></div>
           <span class="num small">${fmt((it.nutrients?.energy || 0) * (it.servings ?? 1))} kcal</span>
           ${S.canWrite ? `<button class="x" data-del="${esc(it.id)}" aria-label="Remove ${esc(it.name)}">Remove</button>` : "<span></span>"}
         </div>`).join("")}</div>` : `<div class="empty">Nothing logged for this day yet.</div>`}
@@ -799,13 +822,14 @@ async function addWithClaude() {
 
 Reply with only JSON: {"items":[{"name":"short name","kind":"food|drink|supplement","amount":"portion as eaten, e.g. 2 large eggs (100 g)","nutrients":{...}}]}
 Nutrient keys and units (use these exact keys, numeric values for the whole portion, omit zeros): ${keys}.
-Water includes the water in foods. Amino acids in grams. For supplements use elemental amounts from the dose stated. Use typical portion sizes when amounts are vague.`;
+Add "time":"HH:MM" to an item if the description gives a time. Water includes the water in foods. Amino acids in grams. For supplements use elemental amounts from the dose stated. Use typical portion sizes when amounts are vague.`;
   try {
     const out = await S.sample.json(prompt, { modelTier:"default" });
     const items = Array.isArray(out?.items) ? out.items : [];
     if (!items.length) throw { message:"Claude didn't return any items. Try describing the food differently." };
     const clean = items.map(it => ({ id: "i" + Date.now().toString(36) + Math.random().toString(36).slice(2,6), name: String(it.name || "Item").slice(0, 120),
       kind: ["food","drink","supplement"].includes(it.kind) ? it.kind : "food", amount: String(it.amount || "").slice(0, 120),
+      ...(/^\d{1,2}:\d{2}$/.test(String(it.time || "")) ? { time: String(it.time) } : {}),
       nutrients: Object.fromEntries(Object.entries(it.nutrients || {}).filter(([k, v]) => BY[k] && isFinite(Number(v))).map(([k, v]) => [k, Number(v)])), addedAt: new Date().toISOString() }));
     const d = S.days[S.date] || { date:S.date, items:[] };
     writeDay(S.date, { ...d, date:S.date, items:[...(d.items||[]), ...clean] });
@@ -835,6 +859,7 @@ render();
   const done = () => { clearTimeout(timer); setStatus(null); };
   db.doc("config/profile").onSnapshot(s => { if (s.exists) S.profile = { ...DEFAULT_PROFILE, ...s.data() }; if (!s.metadata.fromCache) done(); render(); }, err => { clearTimeout(timer); setStatus("Couldn't load profile: " + err.message, true); });
   db.doc("config/supplements").onSnapshot(s => { S.supplements = s.exists ? (s.data().items || []) : []; render(); }, () => {});
+  db.collection("sleep").onSnapshot(q => { const m = {}; for (const d of q.docs) m[d.id] = d.data(); S.sleep = m; render(); }, () => {});
   db.collection("days").onSnapshot(q => { const m = {}; for (const d of q.docs) m[d.id] = d.data(); S.days = m; if (!q.metadata.fromCache) done(); render(); }, err => { clearTimeout(timer); setStatus("Couldn't load your log: " + err.message, true); });
 })();
 </script>

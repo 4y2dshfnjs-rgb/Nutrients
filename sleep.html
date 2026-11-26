@@ -1,0 +1,738 @@
+<title>Sleep Ledger</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Figtree:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a night-sky clinic. Dark-first. Header + "tonight" hero, then tabs: Tonight / Body impact / Early vs late / Recovery / Nights / Settings. */
+:root {
+  --bg: #10132a; --surface: #181c3b; --surface-2: #222750; --line: #2f3566;
+  --fg: #ecebf6; --muted: #a2a5c8; --accent: #f2b45c; --accent-ink: #1b1530;
+  --deep: #5a7cf0; --rem: #b483f2; --light: #6f7aa8; --awake: #ee7d5f;
+  --good: #63c99a; --mid: #e3c25a; --low: #ef9455; --bad: #f06a6a;
+  --good-soft: #173a33; --mid-soft: #3a3420; --low-soft: #3d2a1f; --bad-soft: #42202a;
+  --f-display: "Fraunces", Georgia, serif; --f-body: "Figtree", system-ui, sans-serif; --f-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) {
+  --bg: #f3f2fa; --surface: #ffffff; --surface-2: #e9e8f5; --line: #d5d4e8;
+  --fg: #171633; --muted: #5d5f80; --accent: #b86e0c; --accent-ink: #ffffff;
+  --deep: #3653c9; --rem: #8247c9; --light: #8d96bf; --awake: #d0573a;
+  --good: #23855a; --mid: #9a7d0c; --low: #c0601d; --bad: #c23434;
+  --good-soft: #dcf0e5; --mid-soft: #f3ecc9; --low-soft: #f8e4d4; --bad-soft: #f8dcdc;
+  color-scheme: light; } }
+:root[data-theme="light"] {
+  --bg: #f3f2fa; --surface: #ffffff; --surface-2: #e9e8f5; --line: #d5d4e8;
+  --fg: #171633; --muted: #5d5f80; --accent: #b86e0c; --accent-ink: #ffffff;
+  --deep: #3653c9; --rem: #8247c9; --light: #8d96bf; --awake: #d0573a;
+  --good: #23855a; --mid: #9a7d0c; --low: #c0601d; --bad: #c23434;
+  --good-soft: #dcf0e5; --mid-soft: #f3ecc9; --low-soft: #f8e4d4; --bad-soft: #f8dcdc;
+  color-scheme: light; }
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--f-body); font-size: 15px; line-height: 1.55;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 0 56px; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+.wrap { max-width: 1080px; margin: 0 auto; display: grid; gap: 18px; }
+h1, h2, h3 { font-family: var(--f-display); font-weight: 600; margin: 0; text-wrap: balance; letter-spacing: -0.01em; }
+h1 { font-size: 1.65rem; } h2 { font-size: 1.25rem; } h3 { font-size: 1.02rem; }
+p { margin: 0; }
+.mono, .num { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+.muted { color: var(--muted); } .small { font-size: 0.84rem; }
+.label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.09em; color: var(--muted); font-weight: 600; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+a { color: var(--accent); }
+
+header.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg); padding-block: 14px 10px; border-bottom: 1px solid var(--line);
+  display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
+header.top .brand { margin-right: auto; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.datebar { display: flex; gap: 6px; align-items: center; }
+.iconbtn { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 6px 10px; line-height: 1; }
+.iconbtn:hover { border-color: var(--accent); }
+input[type="date"], input[type="time"], input[type="number"], select, textarea { border: 1px solid var(--line); background: var(--surface-2); border-radius: 8px; padding: 6px 8px; }
+.btn { background: var(--accent); color: var(--accent-ink); border: 1px solid var(--accent); border-radius: 8px; padding: 8px 16px; font-weight: 600; }
+.btn.ghost { background: transparent; color: var(--accent); }
+.btn.danger { background: transparent; color: var(--bad); border-color: var(--bad); }
+.status { font-size: 0.85rem; padding: 8px 12px; border-radius: 8px; background: var(--surface-2); color: var(--muted); }
+.status.warn { background: var(--low-soft); color: var(--fg); }
+
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px; min-width: 0; }
+.hero { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 18px; }
+@media (max-width: 800px) { .hero { grid-template-columns: minmax(0, 1fr); } }
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 560px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.stat .v { font-family: var(--f-display); font-size: 1.7rem; font-weight: 700; line-height: 1.1; }
+.stat .v small { font-family: var(--f-body); font-size: 0.85rem; color: var(--muted); font-weight: 500; }
+.pill { display: inline-flex; gap: 4px; align-items: center; font-size: 0.78rem; padding: 2px 10px; border-radius: 999px; white-space: nowrap; font-weight: 500; }
+.pill.good { background: var(--good-soft); color: var(--good); } .pill.mid { background: var(--mid-soft); color: var(--mid); }
+.pill.low { background: var(--low-soft); color: var(--low); } .pill.bad { background: var(--bad-soft); color: var(--bad); }
+.pill.neutral { background: var(--surface-2); color: var(--muted); }
+.legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 0.8rem; color: var(--muted); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.chart { width: 100%; height: auto; display: block; }
+.chartwrap { overflow-x: auto; }
+
+nav.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); overflow-x: auto; }
+nav.tabs button { background: transparent; border: 0; border-bottom: 2px solid transparent; padding: 10px 14px; color: var(--muted); font-weight: 500; white-space: nowrap; }
+nav.tabs button[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--accent); }
+
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 760px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
+.stack { display: grid; gap: 14px; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+
+.meter { height: 8px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
+.meter > i { display: block; height: 100%; border-radius: 4px; }
+.sys { display: grid; gap: 10px; align-content: start; }
+.sysgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 14px; }
+@media (max-width: 420px) { .sysgrid { grid-template-columns: minmax(0, 1fr); } }
+.sys header { display: flex; justify-content: space-between; gap: 10px; align-items: start; }
+.sys .now { font-size: 0.92rem; }
+.sys details { font-size: 0.86rem; }
+.sys summary { cursor: pointer; color: var(--accent); font-weight: 500; }
+.sys ul { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 6px; }
+.cite { color: var(--muted); font-size: 0.78rem; }
+
+.phase { border-radius: 12px; padding: 16px; display: grid; gap: 8px; border: 1px solid var(--line); background: var(--surface); }
+.phase.early { border-top: 4px solid var(--deep); } .phase.late { border-top: 4px solid var(--rem); }
+.phase ul { margin: 0; padding-left: 18px; display: grid; gap: 5px; font-size: 0.9rem; }
+.sim { display: grid; gap: 14px; }
+.sliders { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 560px) { .sliders { grid-template-columns: minmax(0, 1fr); } }
+.slider { display: grid; gap: 6px; }
+.slider input { width: 100%; accent-color: var(--accent); }
+.slider .num { font-size: 1.3rem; }
+.compare { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 560px) { .compare { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.cmp { background: var(--surface-2); border-radius: 10px; padding: 10px 12px; display: grid; gap: 2px; }
+.cmp .num { font-size: 1.1rem; }
+
+.form { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
+.field { display: grid; gap: 4px; }
+.field input, .field select, .field textarea { width: 100%; }
+.qual { display: flex; gap: 6px; }
+.qual button { flex: 1; border: 1px solid var(--line); background: var(--surface-2); border-radius: 8px; padding: 6px 0; }
+.qual button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.nights { display: grid; }
+.night { display: grid; grid-template-columns: 110px minmax(0, 1fr) 70px auto; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.night:last-child { border-bottom: 0; }
+@media (max-width: 560px) { .night { grid-template-columns: 1fr auto; } .night .nbar { grid-column: 1 / -1; grid-row: 2; } }
+.nbar { height: 12px; border-radius: 4px; background: var(--surface-2); position: relative; overflow: hidden; }
+.nbar i { position: absolute; top: 0; bottom: 0; }
+.x { border: 0; background: transparent; color: var(--muted); padding: 4px 8px; border-radius: 6px; font-size: 0.82rem; }
+.x:hover { color: var(--accent); background: var(--surface-2); }
+.empty { padding: 20px; text-align: center; color: var(--muted); border: 1px dashed var(--line); border-radius: 10px; }
+.tips { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.tips li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 10px; align-items: start; }
+.tips li b.n { width: 24px; height: 24px; border-radius: 50%; background: var(--surface-2); display: grid; place-items: center; font-size: 0.78rem; font-family: var(--f-mono); }
+.prose { max-width: 72ch; display: grid; gap: 10px; }
+.callout { border-left: 3px solid var(--accent); padding: 8px 12px; background: var(--surface-2); border-radius: 0 8px 8px 0; font-size: 0.9rem; }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 0.86rem; }
+th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line); }
+th { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><h1>Sleep Ledger</h1><span class="small muted">companion to <a href="https://claude.ai/artifact/EnZaPZFruvrzH4efKppAfs" target="_blank" rel="noopener">Nutrient Ledger</a></span></div>
+    <div class="datebar">
+      <button class="iconbtn" id="prev" aria-label="Previous night">&larr;</button>
+      <input type="date" id="date" aria-label="Morning of">
+      <button class="iconbtn" id="next" aria-label="Next night">&rarr;</button>
+      <button class="iconbtn" id="today">Today</button>
+    </div>
+  </header>
+  <div class="status" id="status">Connecting to your sleep log…</div>
+
+  <section class="hero">
+    <div class="panel stack" id="lastNight"></div>
+    <div class="panel stack" id="debtPanel"></div>
+  </section>
+
+  <nav class="tabs" role="tablist">
+    <button role="tab" id="t-impact" aria-selected="true">Body impact</button>
+    <button role="tab" id="t-phases" aria-selected="false">Early vs late sleep</button>
+    <button role="tab" id="t-recover" aria-selected="false">Recovery plan</button>
+    <button role="tab" id="t-nights" aria-selected="false">Log a night</button>
+    <button role="tab" id="t-settings" aria-selected="false">Settings &amp; method</button>
+  </nav>
+  <section id="p-impact"></section>
+  <section id="p-phases" hidden></section>
+  <section id="p-recover" hidden></section>
+  <section id="p-nights" hidden></section>
+  <section id="p-settings" hidden></section>
+</div>
+
+<script>
+"use strict";
+/* ================= helpers ================= */
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+const z = n => String(n).padStart(2, "0");
+const dstr = d => `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}`;
+const todayStr = () => dstr(new Date());
+const shift = (ds, n) => { const [y,m,d] = ds.split("-").map(Number); const t = new Date(y, m-1, d); t.setDate(t.getDate()+n); return dstr(t); };
+const toMin = hhmm => { if (!hhmm) return null; const [h, m] = hhmm.split(":").map(Number); return h*60 + m; };
+const fromMin = m => { m = ((Math.round(m) % 1440) + 1440) % 1440; return `${z(Math.floor(m/60))}:${z(m%60)}`; };
+const hm = h => { if (h == null || isNaN(h)) return "–"; const s = h < 0 ? "−" : ""; h = Math.abs(h); const H = Math.floor(h), M = Math.round((h - H) * 60); return M === 60 ? `${s}${H+1}h` : `${s}${H}h ${z(M)}m`; };
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const ramp = (x, a, b) => clamp((x - a) / (b - a) * 100, 0, 100);
+const niceDate = ds => { const [y,m,d] = ds.split("-").map(Number); return new Date(y, m-1, d).toLocaleDateString(undefined, { weekday:"short", day:"numeric", month:"short" }); };
+
+/* ================= state ================= */
+const DEFAULT_PROFILE = { needH: 8, naturalWake: "07:30", age: 35, placeholder: true };
+const S = { db:null, canWrite:false, date: todayStr(), tab:"impact", profile:{ ...DEFAULT_PROFILE }, nights:{}, nutrition:{}, editing:null, sim:{ bed: 23*60, wake: 7*60 } };
+
+/* ================= sleep model =================
+   Two-process model (Borbély 1982; Borbély et al. 2016):
+   Process S (homeostatic pressure, adenosine) builds while awake and discharges during sleep, mostly as slow-wave sleep,
+   with a time constant of ~4.2 h. Process C (circadian) gates REM: REM propensity peaks near the core-body-temperature
+   minimum, ~2–3 h before natural wake time (Czeisler 1980; Dijk & Czeisler 1995).
+   Night is simulated in 5-min epochs inside ~90-min NREM–REM cycles. */
+function nightTimes(n) {
+  // n.bed and n.wake are "HH:MM"; n.date is the morning (wake) date.
+  const w = toMin(n.wake), b = toMin(n.bed);
+  if (w == null || b == null) return null;
+  let bedAbs = b, wakeAbs = w + 1440; // minutes from 00:00 of the previous day
+  if (b < 15*60) bedAbs = b + 1440;  // bedtime after midnight
+  if (wakeAbs <= bedAbs) wakeAbs += 1440;
+  const tib = (wakeAbs - bedAbs) / 60;
+  const lat = Number(n.latency) || 0, waso = Number(n.waso) || 0;
+  const tst = Math.max(0, tib - (lat + waso) / 60);
+  const onset = bedAbs + lat;
+  const mid = onset + (wakeAbs - onset) / 2;
+  return { bedAbs, wakeAbs, onset, tib, tst, mid, eff: tib ? tst / tib : 0 };
+}
+function cbtMin(profile) { return toMin(profile.naturalWake || "07:30") + 1440 - 150; } // ~2.5 h before natural wake, in same frame
+function simulate(onsetAbs, wakeAbs, wasoMin, profile, priorWakeH = 16, debtH = 0) {
+  const ep = 5, epochs = [];
+  const S0 = clamp(1 + (priorWakeH - 16) / 16 * 0.6 + debtH * 0.04, 0.6, 1.7);
+  const cbt = cbtMin(profile);
+  // Sleeping away from your circadian window (>1 h off your ideal onset) gives lighter, more fragmented sleep
+  // (Dijk & Czeisler 1995; Wittmann 2006). mis ranges 0 (aligned) to 1 (≥5 h off).
+  const idealOnset = toMin(profile.naturalWake || "07:30") + 1440 - (profile.needH || 8) * 60;
+  const mis = clamp((Math.abs(onsetAbs - idealOnset) / 60 - 1) / 4, 0, 1);
+  const totalEp = Math.max(0, Math.floor((wakeAbs - onsetAbs) / ep));
+  let wasoLeft = wasoMin;
+  for (let i = 0; i < totalEp; i++) {
+    const tH = i * ep / 60, clock = onsetAbs + i * ep;
+    const cyc = Math.floor(tH / 1.5), ph = (tH % 1.5) / 1.5;
+    const Sst = S0 * Math.exp(-(cyc * 1.5) / 4.2);
+    const circ = Math.pow(Math.max(0, Math.cos(2 * Math.PI * (clock - cbt) / 1440)), 2);
+    const deepF = clamp(0.8 * (Sst - 0.3), 0, 0.6) * (1 - 0.2 * mis);
+    const remF = clamp((cyc === 0 ? 0.04 : 0.07 + 0.04 * cyc) + 0.18 * circ, 0.04, 0.45) * (1 - 0.25 * mis);
+    const lightF = Math.max(0.1, 1 - deepF - remF);
+    let st;
+    const l1 = lightF * 0.45;
+    if (ph < l1) st = "light"; else if (ph < l1 + deepF) st = "deep"; else if (ph < 1 - remF) st = "light"; else st = "rem";
+    // brief awakenings at cycle transitions
+    if (wasoLeft > 0 && ph > 0.97 && cyc > 0) { st = "awake"; wasoLeft -= ep; }
+    else if (mis > 0 && cyc > 0 && st === "light" && ((i * 7919) % 100) < mis * 18) st = "awake";
+    epochs.push({ clock, st, tH });
+  }
+  const sum = { deep:0, rem:0, light:0, awake:0 }, early = { deep:0, rem:0, light:0 }, late = { deep:0, rem:0, light:0 };
+  for (const e of epochs) { sum[e.st] += ep; if (e.st !== "awake") (e.tH < 4.5 ? early : late)[e.st] += ep; }
+  return { epochs, sum, early, late, ep };
+}
+function referenceNight(profile) {
+  const wake = toMin(profile.naturalWake || "07:30") + 1440;
+  const onset = wake - profile.needH * 60;
+  return simulate(onset, wake, 0, profile);
+}
+function nightModel(n, profile, debtH) {
+  const t = nightTimes(n); if (!t) return null;
+  const sim = simulate(t.onset, t.wakeAbs, Number(n.waso) || 0, profile, 16, debtH);
+  const measured = n.stages && (n.stages.deep || n.stages.rem) ? n.stages : null;
+  return { t, sim, measured };
+}
+
+/* ================= debt =================
+   Rolling 14-night ledger. Shortfall vs need adds 1:1. Extra sleep (incl. naps) repays at 60% efficiency, because recovery
+   sleep is less efficient than the sleep lost (Banks 2010; Kitamura 2016: ~4 nights to recover 1 h of debt). */
+function napH(n) { return (Number(n.napMin) || 0) / 60; }
+function debtAt(date) {
+  const need = S.profile.needH; let debt = 0; const rows = [];
+  for (let i = 13; i >= 0; i--) {
+    const d = shift(date, -i), n = S.nights[d];
+    if (!n) { rows.push({ d, n:null, debt }); continue; }
+    const t = nightTimes(n); if (!t) { rows.push({ d, n:null, debt }); continue; }
+    const got = t.tst + Math.min(napH(n), 1.5);
+    const delta = need - got;
+    debt = Math.max(0, debt + (delta > 0 ? delta : delta * 0.6));
+    rows.push({ d, n, t, got, debt });
+  }
+  return { debt, rows };
+}
+
+/* ================= indicators for body impact ================= */
+function indicators() {
+  const P = S.profile, need = P.needH;
+  const D = debtAt(S.date);
+  const prevDebt = debtAt(shift(S.date, -1)).debt;
+  const last = S.nights[S.date];
+  const lm = last ? nightModel(last, P, prevDebt) : null;
+  const ref = referenceNight(P);
+  const logged7 = D.rows.slice(-7).filter(r => r.n), logged14 = D.rows.filter(r => r.n);
+  const avg = a => a.length ? a.reduce((s, r) => s + r.t.tst, 0) / a.length : null;
+  const avg7 = avg(logged7), avg14 = avg(logged14);
+  const mids = logged7.map(r => r.t.mid);
+  const meanMid = mids.length ? mids.reduce((a, b) => a + b, 0) / mids.length : null;
+  const sd = mids.length > 1 ? Math.sqrt(mids.reduce((s, m) => s + (m - meanMid) ** 2, 0) / (mids.length - 1)) / 60 : 0;
+  const naturalMid = toMin(P.naturalWake) + 1440 - need * 30;
+  const deepRef = ref.sum.deep, remRef = ref.sum.rem;
+  const measured = lm?.measured;
+  const deepGot = measured ? Number(measured.deep) || 0 : lm ? lm.sim.sum.deep : null;
+  const remGot = measured ? Number(measured.rem) || 0 : lm ? lm.sim.sum.rem : null;
+  let awakeNow = null;
+  if (last && S.date === todayStr()) { const now = new Date(); const nowMin = now.getHours() * 60 + now.getMinutes(); awakeNow = Math.max(0, (nowMin - toMin(last.wake)) / 60); if (awakeNow < 0) awakeNow = null; }
+  return {
+    need, last, lm, ref, D, prevDebt,
+    tst1: lm ? lm.t.tst : null, d1: lm ? need - lm.t.tst : 0,
+    avg7, d7: avg7 != null ? need - avg7 : 0, avg14, n7: logged7.length,
+    debt: D.debt, deepRef, remRef, deepGot, remGot,
+    swsLoss: deepGot != null ? Math.max(0, deepRef - deepGot) : 0, remLoss: remGot != null ? Math.max(0, remRef - remGot) : 0,
+    misalign: lm ? Math.abs(lm.t.mid - naturalMid) / 60 : 0, irregular: sd, awakeNow,
+    alcohol: last ? Number(last.alcohol) || 0 : 0, caffeineLate: last?.caffeineLast ? toMin(last.caffeineLast) : null,
+  };
+}
+
+/* ================= body systems ================= */
+const SYSTEMS = [
+  { id:"attention", n:"Attention & reaction time",
+    sev: I => Math.max(ramp(I.d1, .5, 3), ramp(I.debt, 2, 10), I.awakeNow != null ? ramp(I.awakeNow, 16, 22) : 0),
+    now: I => I.awakeNow != null && I.awakeNow >= 17 ? `You have been awake ${hm(I.awakeNow)}. After 17–19 h awake, reaction speed and accuracy match a blood alcohol level of about 0.05%.`
+      : I.debt >= 4 ? `A sleep debt of ${hm(I.debt)} produces attention lapses that build every day, even if you feel adapted.` : `Attention is mostly protected at this level of sleep.`,
+    how:"Adenosine builds while you are awake and dampens the brain's wake-promoting regions. Without enough sleep it is not cleared, so neurons in the attention network go briefly \"offline\" (local sleep) while you are awake, causing microlapses.",
+    ev:[["Restricting sleep to 6 h for 14 nights caused attention deficits equal to 1–2 nights of total sleep deprivation. Participants rated themselves only slightly sleepy.","Van Dongen et al., Sleep 2003"],
+        ["17–19 h awake impaired performance as much as a 0.05% blood alcohol level, and 24 h awake as much as 0.10%.","Williamson & Feyer, Occup Environ Med 2000"],
+        ["Individual neurons show local sleep-like silence during prolonged wake, which predicts lapses.","Nir et al., Nature Medicine 2017"]] },
+  { id:"memory", n:"Memory & learning",
+    sev: I => Math.max(ramp(I.swsLoss, 10, 60), ramp(I.remLoss, 15, 75), ramp(I.d1, .5, 3) * .8),
+    now: I => I.swsLoss > 15 || I.remLoss > 20 ? `Estimated loss last night: ${Math.round(I.swsLoss)} min of deep sleep (consolidates facts) and ${Math.round(I.remLoss)} min of REM (skills, emotional context).` : `Last night's deep and REM sleep should have covered memory consolidation.`,
+    how:"During deep sleep, slow waves, spindles and hippocampal ripples replay the day's memories and transfer them to the cortex. Late-night stage 2 spindles and REM refine motor skills and link ideas. Sleep before learning also resets the hippocampus so it can take in new information.",
+    ev:[["One night without sleep reduced the hippocampus's ability to form new memories by about 40%.","Yoo et al., Nature Neuroscience 2007"],
+        ["Overnight gains in motor skill correlated with stage 2 sleep in the last quarter of the night, the part cut by an early alarm.","Walker et al., Neuron 2002"]] },
+  { id:"clearance", n:"Brain waste clearance",
+    sev: I => Math.max(ramp(I.swsLoss, 10, 60), ramp(I.d1, 1, 4)),
+    now: I => I.d1 >= 1 ? `A ${hm(I.d1)} shortfall cuts into the glymphatic clearance that happens mainly in deep sleep.` : `Clearance window was largely intact.`,
+    how:"In deep sleep the space between brain cells widens and cerebrospinal fluid flushes through, driven by slow waves. This clears amyloid-β and tau, the proteins that accumulate in Alzheimer's disease.",
+    ev:[["Sleep increased the brain's interstitial space by about 60% and doubled the clearance rate of amyloid-β in mice.","Xie et al., Science 2013"],
+        ["One night of sleep deprivation raised amyloid-β in the human hippocampus and thalamus by about 5%.","Shokri-Kojori et al., PNAS 2018"],
+        ["Slow waves are followed by pulses of CSF flowing into the brain.","Fultz et al., Science 2019"]] },
+  { id:"mood", n:"Mood & emotional control",
+    sev: I => Math.max(ramp(I.remLoss, 15, 80), ramp(I.d1, 1, 4)),
+    now: I => I.remLoss > 20 ? `About ${Math.round(I.remLoss)} min of REM lost. REM is when the brain strips the emotional charge from memories, so expect more reactivity today.` : I.d1 > 1 ? `Short sleep weakens the prefrontal brake on the amygdala.` : `Emotional regulation should be well supported.`,
+    how:"REM sleep is the only time noradrenaline (the brain's stress chemical) is almost absent. Memories are reprocessed in that calm state, which softens their emotional sting. Without it, the amygdala over-reacts and the prefrontal cortex loses control over it.",
+    ev:[["After sleep deprivation, amygdala reactivity to negative images rose about 60%, with weaker prefrontal connection.","Yoo et al., Current Biology 2007"],
+        ["REM sleep reduced amygdala reactivity to previously seen emotional images overnight.","van der Helm et al., Current Biology 2011"]] },
+  { id:"insulin", n:"Blood sugar & insulin",
+    sev: I => Math.max(ramp(I.d7, .5, 3), ramp(I.debt, 3, 12), ramp(I.misalign, 1, 3) * .7),
+    now: I => I.d7 >= .75 ? `At a ${hm(I.d7)} average nightly shortfall, insulin sensitivity is likely reduced (studies show 15–30% after a few short nights).` : `Glucose handling should be close to normal.`,
+    how:"Short sleep raises sympathetic nervous activity, evening cortisol and free fatty acids, all of which make muscle, liver and fat cells resist insulin. Sleeping at the wrong circadian time adds a separate hit.",
+    ev:[["4 nights of 4.5 h reduced whole-body insulin sensitivity by 16% and fat-cell sensitivity by 30%.","Broussard et al., Annals of Internal Medicine 2012"],
+        ["Catching up on sleep at the weekend did not restore insulin sensitivity after a week of restriction.","Depner et al., Current Biology 2019"],
+        ["6 nights of 4 h produced glucose tolerance similar to early pre-diabetes in healthy young men.","Spiegel et al., Lancet 1999"]] },
+  { id:"appetite", n:"Appetite & weight",
+    sev: I => Math.max(ramp(I.d1, 1, 3.5), ramp(I.d7, .5, 2.5)),
+    now: I => I.d1 >= 1 ? `Expect stronger hunger today, especially for high-calorie food. On average, short sleepers eat about 385 kcal more per day.` : `Hunger hormones should be in normal balance.`,
+    how:"Sleep loss lowers leptin (the fullness signal), raises ghrelin (the hunger signal), raises endocannabinoids that make food more rewarding, and dulls the prefrontal cortex's food choices.",
+    ev:[["2 nights of 4 h lowered leptin 18%, raised ghrelin 28% and increased hunger 24%.","Spiegel et al., Annals of Internal Medicine 2004"],
+        ["Meta-analysis: partial sleep deprivation increased intake by about 385 kcal per day.","Al Khatib et al., Eur J Clin Nutr 2017"],
+        ["Sleep deprivation amplified amygdala response to high-calorie foods and reduced frontal cortex activity.","Greer et al., Nature Communications 2013"]] },
+  { id:"sex", n:"Testosterone & reproductive hormones",
+    sev: I => Math.max(ramp(I.d7, 1, 3), ramp(I.remLoss, 20, 90) * .7),
+    now: I => I.d7 >= 1 ? `Estimated daytime testosterone ${Math.round(clamp((I.d7) / 3 * 12.5, 0, 15))}% lower than with full sleep (based on 5 h/night studies).` : I.remLoss > 30 ? `An early wake cuts into the late-night period when testosterone peaks.` : `Sex-hormone production is well supported.`,
+    how:"Testosterone rises through the night and peaks around the first REM episodes and the early morning, so it depends on having enough sleep. In women, short or mistimed sleep is linked to irregular cycles and altered LH/FSH pulses (evidence mainly from shift workers).",
+    ev:[["One week at 5 h per night lowered daytime testosterone 10–15% in young men, about the same as 10–15 years of ageing.","Leproult & Van Cauter, JAMA 2011"],
+        ["Night-shift work is associated with menstrual irregularity and subfertility.","Lawson et al., Epidemiology 2011; Stocker et al., Obstet Gynecol 2014"]] },
+  { id:"gh", n:"Growth hormone & tissue repair",
+    sev: I => ramp(I.swsLoss, 10, 60),
+    now: I => I.swsLoss > 15 ? `About ${Math.round(I.swsLoss)} min less deep sleep than your ideal. The night's main growth-hormone pulse occurs in the first deep-sleep episode.` : `Deep sleep, and with it the growth-hormone pulse, was largely preserved.`,
+    how:"The largest growth-hormone release of the day is tied to the first slow-wave sleep episode. GH drives muscle repair, fat breakdown, collagen and bone turnover.",
+    ev:[["Most nightly GH secretion in men occurs during slow-wave sleep. Reduced SWS with age parallels the decline in GH.","Van Cauter et al., JAMA 2000"]] },
+  { id:"cortisol", n:"Cortisol & stress system",
+    sev: I => Math.max(ramp(I.d1, 1, 4), ramp(I.debt, 3, 12), ramp(I.misalign, 1, 3)),
+    now: I => I.d1 >= 1 || I.debt >= 3 ? `Evening cortisol is likely to run high tonight, which makes falling asleep harder and continues the cycle.` : `Cortisol rhythm should be on track.`,
+    how:"Normally cortisol falls to a minimum around midnight and surges on waking. Sleep loss flattens this: evening cortisol stays high, which feeds insulin resistance, hippocampal stress, belly fat and lighter sleep the following night.",
+    ev:[["After partial or total sleep loss, evening cortisol was 37–45% higher the next day.","Leproult et al., Sleep 1997"]] },
+  { id:"immune", n:"Immune defence",
+    sev: I => Math.max(I.avg7 != null ? ramp(7 - I.avg7, .5, 2) : 0, ramp(I.debt, 4, 14)),
+    now: I => I.avg7 != null && I.avg7 < 6 ? `Averaging ${hm(I.avg7)}: people sleeping under 6 h were 4.2× more likely to catch a cold when exposed.` : I.avg7 != null && I.avg7 < 7 ? `Below 7 h on average: infection resistance and vaccine response are measurably weaker.` : `Immune function is well supported.`,
+    how:"Deep sleep releases growth hormone, prolactin and aldosterone, which help T cells form immune memory and stick to infected cells. Short sleep lowers natural killer cell activity and raises inflammatory cytokines.",
+    ev:[["Sleeping under 6 h raised the risk of catching a cold after viral exposure 4.2-fold, compared with over 7 h.","Prather et al., Sleep 2015"],
+        ["4 nights of 4 h halved the antibody response to the flu vaccine.","Spiegel et al., JAMA 2002"],
+        ["One night of partial sleep loss (awake 3–7 a.m.) cut natural killer cell activity 28%.","Irwin et al., FASEB J 1996"]] },
+  { id:"heart", n:"Heart & blood pressure",
+    sev: I => Math.max(I.avg7 != null ? ramp(7 - I.avg7, .5, 2) : 0, ramp(I.debt, 5, 15)),
+    now: I => I.avg7 != null && I.avg7 < 6.5 ? `Habitual sleep under 6 h is associated with 48% higher coronary heart disease risk.` : `Your cardiovascular system is getting its night-time blood-pressure dip.`,
+    how:"Blood pressure normally falls 10–20% during sleep (dipping). Short sleep removes hours of dipping, raises sympathetic tone and inflammation, and stiffens arteries over time.",
+    ev:[["Meta-analysis of 470,000 people: short sleep linked to 48% more coronary heart disease and 15% more stroke.","Cappuccio et al., Eur Heart J 2011"],
+        ["Blood pressure and heart rate were higher the day after a night of sleep deprivation.","Tochikubo et al., Hypertension 1996"]] },
+  { id:"inflam", n:"Inflammation & gene expression",
+    sev: I => Math.max(I.avg7 != null ? ramp(7 - I.avg7, .5, 2.5) : 0, ramp(I.debt, 4, 14)),
+    now: I => I.debt >= 4 ? `Ongoing debt keeps inflammatory signalling (CRP, IL-6) elevated.` : `Inflammation is unlikely to be driven by sleep right now.`,
+    how:"Short sleep switches on inflammatory gene programmes (NF-κB) in white blood cells and shifts hundreds of genes involved in stress, immunity and metabolism.",
+    ev:[["One week at 5.7 h changed the expression of 711 genes, including inflammation, immune and stress genes.","Möller-Levet et al., PNAS 2013"],
+        ["Meta-analysis: sleep disturbance linked to higher CRP and IL-6.","Irwin et al., Biological Psychiatry 2016"]] },
+  { id:"safety", n:"Driving & accident risk",
+    sev: I => Math.max(I.tst1 != null ? ramp(7 - I.tst1, 0, 3) : 0, I.awakeNow != null ? ramp(I.awakeNow, 17, 22) : 0),
+    now: I => I.tst1 == null ? `No night logged.` : I.tst1 < 4 ? `Under 4 h: crash risk is about 11.5× higher. Avoid driving today.` : I.tst1 < 5 ? `4–5 h: crash risk is about 4.3× higher than with 7+ h.` : I.tst1 < 6 ? `5–6 h: crash risk is about 1.9× higher.` : I.tst1 < 7 ? `6–7 h: crash risk is about 1.3× higher.` : `Normal risk.`,
+    how:"Microsleeps of a few seconds happen without you noticing, and self-assessment of sleepiness is poor after short sleep.",
+    ev:[["Compared with 7+ h, drivers who slept 6–7 h had 1.3×, 5–6 h 1.9×, 4–5 h 4.3× and under 4 h 11.5× crash risk.","Tefft, AAA Foundation 2016"]] },
+  { id:"long", n:"Long-term health",
+    sev: I => Math.max(I.avg14 != null ? ramp(7 - I.avg14, .5, 1.5) : 0, ramp(I.irregular, .5, 1.5)),
+    now: I => I.irregular >= 1 ? `Your sleep timing varies by about ±${hm(I.irregular)}. Regularity predicted mortality even better than duration.` : I.avg14 != null && I.avg14 < 6 ? `A two-week average under 6 h is associated with about 12% higher mortality.` : `Duration and regularity are within healthy ranges.`,
+    how:"Short and irregular sleep repeatedly resets your body clocks out of step with each other (liver, gut, muscle, brain), which drives metabolic, cardiovascular and mental-health risk over years.",
+    ev:[["Meta-analysis of 1.3 million people: short sleep linked to 12% higher all-cause mortality.","Cappuccio et al., Sleep 2010"],
+        ["In 60,000 UK Biobank participants, sleep regularity was a stronger predictor of mortality than sleep duration.","Windred et al., Sleep 2024"]] },
+];
+const sevLabel = s => s >= 70 ? ["bad", "Significant strain"] : s >= 40 ? ["low", "Moderate strain"] : s >= 15 ? ["mid", "Mild strain"] : ["good", "Protected"];
+const SEVCOL = { good:"var(--good)", mid:"var(--mid)", low:"var(--low)", bad:"var(--bad)" };
+
+/* ================= render ================= */
+function render() {
+  $("date").value = S.date;
+  const I = indicators();
+  renderHero(I); renderImpact(I); renderPhases(I); renderRecover(I); renderNights(I); renderSettings();
+  for (const t of ["impact","phases","recover","nights","settings"]) { $("t-"+t).setAttribute("aria-selected", S.tab === t); $("p-"+t).hidden = S.tab !== t; }
+}
+
+function hypnogram(sim, t, w = 640, h = 150) {
+  if (!sim || !sim.epochs.length) return "";
+  const L = { awake:0, rem:1, light:2, deep:3 }, C = { awake:"var(--awake)", rem:"var(--rem)", light:"var(--light)", deep:"var(--deep)" };
+  const pad = { l:52, r:10, t:10, b:24 }, iw = w - pad.l - pad.r, ih = h - pad.t - pad.b;
+  const start = t.bedAbs, end = t.wakeAbs, X = m => pad.l + (m - start) / (end - start) * iw, Y = l => pad.t + l * ih / 4;
+  let out = `<svg class="chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="Estimated sleep stages">`;
+  ["Awake","REM","Light","Deep"].forEach((lab, i) => out += `<text x="${pad.l - 8}" y="${Y(i) + ih/8 + 4}" text-anchor="end" font-size="11" fill="var(--muted)">${lab}</text><line x1="${pad.l}" x2="${w - pad.r}" y1="${Y(i+1)}" y2="${Y(i+1)}" stroke="var(--line)" stroke-width="1"/>`);
+  // latency block
+  if (t.onset > start) out += `<rect x="${X(start)}" y="${Y(0)+2}" width="${X(t.onset) - X(start)}" height="${ih/4 - 4}" fill="var(--awake)" opacity=".5"/>`;
+  let run = null;
+  const flush = (endM) => { if (!run) return; out += `<rect x="${X(run.m)}" y="${Y(L[run.st]) + 2}" width="${Math.max(1, X(endM) - X(run.m))}" height="${ih/4 - 4}" rx="2" fill="${C[run.st]}"/>`; };
+  for (const e of sim.epochs) { if (!run || run.st !== e.st) { flush(e.clock); run = { st:e.st, m:e.clock }; } }
+  flush(end);
+  // early/late divider at 4.5 h after onset
+  const div = t.onset + 270;
+  if (div < end) out += `<line x1="${X(div)}" x2="${X(div)}" y1="${pad.t}" y2="${pad.t + ih}" stroke="var(--accent)" stroke-dasharray="3 3"/><text x="${X(div) + 4}" y="${pad.t + 10}" font-size="10" fill="var(--accent)">REM-rich late sleep →</text>`;
+  const hours = []; for (let m = Math.ceil(start / 60) * 60; m <= end; m += 60) hours.push(m);
+  const stepH = hours.length > 10 ? 2 : 1;
+  hours.forEach((m, i) => { if (i % stepH) return; out += `<text x="${X(m)}" y="${h - 6}" text-anchor="middle" font-size="10" fill="var(--muted)" font-family="JetBrains Mono, monospace">${fromMin(m)}</text>`; });
+  return out + `</svg>`;
+}
+
+function renderHero(I) {
+  const n = I.last;
+  if (!n) {
+    $("lastNight").innerHTML = `<div class="label">Night before ${esc(niceDate(S.date))}</div><h2>No night logged</h2>
+      <p class="muted">Tell Claude in chat ("slept 11:40 to 6:15, woke twice") or use <b>Log a night</b> below.</p>
+      <div><button class="btn" data-go="nights">Log this night</button></div>`;
+  } else {
+    const t = I.lm.t, sim = I.lm.sim, ms = I.lm.measured;
+    const deep = ms ? ms.deep : sim.sum.deep, rem = ms ? ms.rem : sim.sum.rem;
+    const st = t.tst >= I.need - .25 ? ["good","Met your need"] : t.tst >= I.need - 1 ? ["mid","Slightly short"] : t.tst >= I.need - 2 ? ["low","Short"] : ["bad","Very short"];
+    $("lastNight").innerHTML = `
+      <div class="row"><div><div class="label">Night before ${esc(niceDate(S.date))}${n.example ? " · example" : ""}</div><h2>${esc(n.bed)} → ${esc(n.wake)}</h2></div><span class="pill ${st[0]}">${st[1]}</span></div>
+      <div class="stats">
+        <div class="stat"><div class="label">Asleep</div><div class="v">${hm(t.tst)}</div></div>
+        <div class="stat"><div class="label">vs need</div><div class="v" style="color:${t.tst >= I.need ? "var(--good)" : "var(--low)"}">${hm(t.tst - I.need)}</div></div>
+        <div class="stat"><div class="label">Deep ${ms ? "" : "(est.)"}</div><div class="v" style="color:var(--deep)">${Math.round(deep)}<small> min</small></div></div>
+        <div class="stat"><div class="label">REM ${ms ? "" : "(est.)"}</div><div class="v" style="color:var(--rem)">${Math.round(rem)}<small> min</small></div></div>
+      </div>
+      <div class="chartwrap">${hypnogram(sim, t)}</div>
+      <div class="legend"><span><i style="background:var(--deep)"></i>Deep (N3)</span><span><i style="background:var(--light)"></i>Light (N1–N2)</span><span><i style="background:var(--rem)"></i>REM</span><span><i style="background:var(--awake)"></i>Awake</span><span>${ms ? "Totals from your device; stage pattern is modelled." : "Stage pattern estimated from timing (two-process model), not measured."}</span></div>`;
+  }
+  // debt panel with 14-night chart
+  const rows = I.D.rows, need = I.need;
+  const w = 460, h = 170, pad = { l:28, r:8, t:12, b:22 }, iw = w - pad.l - pad.r, ih = h - pad.t - pad.b, maxH = Math.max(10, need + 1.5);
+  const bw = iw / 14;
+  const Y = v => pad.t + ih - v / maxH * ih;
+  let svg = `<svg class="chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="Sleep over the last 14 nights">`;
+  [0, 4, 8].concat(maxH > 10 ? [maxH] : [10]).forEach(v => { if (v > maxH) return; svg += `<line x1="${pad.l}" x2="${w - pad.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${pad.l - 5}" y="${Y(v) + 3}" text-anchor="end" font-size="9" fill="var(--muted)" font-family="JetBrains Mono, monospace">${Math.round(v)}h</text>`; });
+  rows.forEach((r, i) => {
+    const x = pad.l + i * bw + bw * .15, bwi = bw * .7;
+    if (r.n) {
+      const e = Math.min(r.t.tst, 4.5), l = Math.max(0, r.t.tst - 4.5);
+      svg += `<rect x="${x}" y="${Y(e)}" width="${bwi}" height="${ih - (Y(e) - pad.t)}" fill="var(--deep)" rx="2"/>`;
+      if (l) svg += `<rect x="${x}" y="${Y(e + l)}" width="${bwi}" height="${Y(e) - Y(e + l)}" fill="var(--rem)" rx="2"/>`;
+    } else svg += `<rect x="${x}" y="${Y(.3)}" width="${bwi}" height="${ih - (Y(.3) - pad.t)}" fill="var(--surface-2)" rx="2"/>`;
+    const lab = new Date(r.d + "T12:00").toLocaleDateString(undefined, { weekday:"narrow" });
+    svg += `<text x="${x + bwi/2}" y="${h - 6}" text-anchor="middle" font-size="9" fill="${r.d === S.date ? "var(--accent)" : "var(--muted)"}">${lab}</text>`;
+  });
+  svg += `<line x1="${pad.l}" x2="${w - pad.r}" y1="${Y(need)}" y2="${Y(need)}" stroke="var(--accent)" stroke-dasharray="4 3"/><text x="${w - pad.r}" y="${Y(need) - 4}" text-anchor="end" font-size="9" fill="var(--accent)">need ${hm(need)}</text>`;
+  // debt line
+  const pts = rows.map((r, i) => [pad.l + i * bw + bw / 2, Y(Math.min(r.debt, maxH))]);
+  svg += `<polyline points="${pts.map(p => p.join(",")).join(" ")}" fill="none" stroke="var(--awake)" stroke-width="2"/>`;
+  svg += `<circle cx="${pts[13][0]}" cy="${pts[13][1]}" r="3.5" fill="var(--awake)"/></svg>`;
+  const ds = I.debt < 1 ? ["good","Paid up"] : I.debt < 3 ? ["mid","Light debt"] : I.debt < 7 ? ["low","Moderate debt"] : ["bad","Heavy debt"];
+  $("debtPanel").innerHTML = `
+    <div class="row"><div><div class="label">Sleep debt (14-night ledger)</div><div class="stat"><div class="v">${hm(I.debt)}</div></div></div><span class="pill ${ds[0]}">${ds[1]}</span></div>
+    <div class="chartwrap">${svg}</div>
+    <div class="legend"><span><i style="background:var(--deep)"></i>First 4.5 h (deep-sleep rich)</span><span><i style="background:var(--rem)"></i>After 4.5 h (REM rich)</span><span><i style="background:var(--awake)"></i>Debt</span></div>
+    <p class="small">${I.avg7 != null ? `7-night average <b class="mono">${hm(I.avg7)}</b> from ${I.n7} logged night${I.n7 === 1 ? "" : "s"}.` : "Log a few nights to see your average."} ${I.debt >= 1 ? `See <a href="#" data-go="recover">Recovery plan</a> for how to pay this back safely.` : ""}</p>`;
+}
+
+function renderImpact(I) {
+  const scored = SYSTEMS.map(s => ({ s, v: I.last || I.n7 ? s.sev(I) : 0 })).sort((a, b) => b.v - a.v);
+  const top = scored.slice(0, 5); const strain = top.reduce((a, b) => a + b.v, 0) / 5;
+  const sl = sevLabel(strain);
+  const nut = S.nutrition[S.date] || S.nutrition[shift(S.date, -1)];
+  $("p-impact").innerHTML = `<div class="stack">
+    <div class="panel row">
+      <div class="prose"><div class="label">Overall body strain from sleep</div>
+        <h2>${I.last || I.n7 ? `${Math.round(strain)} / 100 · ${sl[1]}` : "Log a night to see the effects on your body"}</h2>
+        <p class="small muted">Each system is scored from last night, your 7-night average, your debt, the deep sleep and REM you lost, and how far your sleep timing was from your body clock. Effect sizes are averages from controlled human studies; your own response may be larger or smaller.</p></div>
+      <div style="min-width:180px;flex:0 1 260px"><div class="meter"><i style="width:${strain}%;background:${SEVCOL[sl[0]]}"></i></div></div>
+    </div>
+    ${nut ? nutritionPanel(nut, I) : ""}
+    <div class="sysgrid">${scored.map(({ s, v }) => { const [c, lab] = sevLabel(v); return `<article class="panel sys">
+      <header><h3>${esc(s.n)}</h3><span class="pill ${c}">${lab}</span></header>
+      <div class="meter"><i style="width:${v}%;background:${SEVCOL[c]}"></i></div>
+      <p class="now">${esc(I.last || I.n7 ? s.now(I) : "No data yet.")}</p>
+      <details><summary>Why this happens and the evidence</summary><p style="margin-top:8px">${esc(s.how)}</p>
+        <ul>${s.ev.map(([t, c]) => `<li>${esc(t)} <span class="cite">${esc(c)}</span></li>`).join("")}</ul></details>
+    </article>`; }).join("")}</div></div>`;
+}
+function nutritionPanel(n, I) {
+  const notes = [];
+  if (n.caffeineMg) notes.push(`Caffeine <b class="mono">${Math.round(n.caffeineMg)} mg</b>${n.caffeineLast ? `, last at <b class="mono">${esc(n.caffeineLast)}</b>` : ""}. Its half-life is about 5 h (2–10 h depending on genetics), and 400 mg taken 6 h before bed still cut sleep by over an hour (Drake 2013).`);
+  if (n.alcoholG) notes.push(`Alcohol <b class="mono">${Math.round(n.alcoholG)} g</b>. Alcohol suppresses REM in the first half of the night and fragments the second half as it wears off (Ebrahim 2013).`);
+  if (n.mgPct != null) notes.push(`Magnesium at <b class="mono">${Math.round(n.mgPct)}%</b> of your target. It supports GABA signalling and melatonin; supplementation modestly improved sleep in older adults with low intake (Abbasi 2012).`);
+  if (n.trpPct != null) notes.push(`Tryptophan at <b class="mono">${Math.round(n.trpPct)}%</b> (precursor of serotonin and melatonin).`);
+  if (n.fePct != null && n.fePct < 80) notes.push(`Iron at <b class="mono">${Math.round(n.fePct)}%</b>. Low iron stores (ferritin under 75 µg/L) are linked to restless legs and broken sleep (AASM 2024 guideline).`);
+  if (n.lastMeal) notes.push(`Last meal at <b class="mono">${esc(n.lastMeal)}</b>. Eating within 2–3 h of bed can raise night-time glucose and delay sleep onset.`);
+  return `<div class="panel stack"><div class="row"><h3>From your Nutrient Ledger</h3><span class="small muted">synced by Claude · ${esc(niceDate(n.date || S.date))}</span></div>
+    <ul class="tips">${notes.map((t, i) => `<li><b class="n">${i + 1}</b><span class="small">${t}</span></li>`).join("") || "<li><span class='small muted'>No sleep-relevant nutrition flags.</span></li>"}</ul></div>`;
+}
+
+function renderPhases(I) {
+  const P = S.profile;
+  const sb = S.sim.bed, sw = S.sim.wake;
+  const natWake = toMin(P.naturalWake), refBed = natWake - P.needH * 60;
+  const key = P.naturalWake + "|" + P.needH;
+  if (!$("simOut") || $("phStatic")?.dataset.key !== key) {
+    $("p-phases").innerHTML = phasesStatic(P) + `<div class="panel sim">
+      <div class="row"><h2>Try a sleep window</h2><span class="small muted" id="simIdeal"></span></div>
+      <div class="sliders">
+        <label class="slider"><span class="label">Fall asleep at</span><span class="num" id="simBedV"></span><input type="range" id="simBed" min="0" max="600" step="15"></label>
+        <label class="slider"><span class="label">Wake at</span><span class="num" id="simWakeV"></span><input type="range" id="simWake" min="0" max="600" step="15"></label>
+      </div><div id="simOut" class="sim"></div></div></div>`;
+  }
+  $("simIdeal").textContent = `Your ideal: ${fromMin(refBed)} → ${fromMin(natWake)} (${hm(P.needH)})`;
+  $("simBedV").textContent = fromMin(sb); $("simWakeV").textContent = fromMin(sw);
+  const bs = $("simBed"), ws = $("simWake");
+  if (document.activeElement !== bs) bs.value = clamp(((sb - 18*60) + 1440) % 1440, 0, 600);
+  if (document.activeElement !== ws) ws.value = clamp(((sw - 3*60) + 1440) % 1440, 0, 600);
+  $("simOut").innerHTML = simOutput(I);
+}
+function phasesStatic(P) {
+  return `<div class="stack" id="phStatic" data-key="${esc(P.naturalWake + "|" + P.needH)}">
+    <div class="grid2">
+      <div class="phase early"><div class="label" style="color:var(--deep)">Early sleep · first ~4.5 hours</div><h2>Driven by sleep pressure</h2>
+        <p class="small">Adenosine and other sleep-pressure signals (Process S) build all day and discharge as slow-wave deep sleep. The longer you've been awake, the deeper your first cycles. This part is protected: even after a late bedtime, deep sleep comes first and rebounds after deprivation.</p>
+        <ul><li><b>Deep (N3) slow waves</b>: up to 80% of the night's deep sleep</li><li><b>Growth hormone</b>: the day's biggest pulse</li><li><b>Brain waste clearance</b> (glymphatic flow)</li><li><b>Fact and event memory</b> moved from hippocampus to cortex</li><li><b>Immune memory</b> and antibody formation</li><li><b>Lowest heart rate and blood pressure</b>; cortisol at its minimum</li></ul></div>
+      <div class="phase late"><div class="label" style="color:var(--rem)">Late sleep · final 2–4 hours</div><h2>Gated by your body clock</h2>
+        <p class="small">REM propensity follows the circadian rhythm (Process C) and peaks near your core body temperature minimum, around <span class="mono">${fromMin(cbtMin(P))}</span> for you. Cycles lengthen their REM as the night goes on. An alarm before your natural wake time cuts this part first.</p>
+        <ul><li><b>REM sleep</b>: emotional processing, creativity, linking ideas</li><li><b>Stage 2 spindles</b>: motor skills and procedural learning</li><li><b>Testosterone</b> peaks; LH pulses</li><li><b>Cortisol</b> starts its morning rise to wake you</li><li><b>Dreaming</b> and reduced noradrenaline (stress reset)</li><li>Brain temperature and blood flow rise</li></ul></div>
+    </div>
+    <div class="callout">"An hour before midnight is worth two after" is not literally true. What matters is where your sleep falls relative to <b>your</b> body clock. Deep sleep happens at the start of sleep whenever you sleep, but sleeping late against your clock (e.g. 3 a.m. to 11 a.m. for an average chronotype) gives shorter, lighter, more fragmented sleep, plus "social jetlag" when your schedule shifts back (Wittmann 2006; Roenneberg 2012).</div>`;
+}
+function simOutput(I) {
+  const P = S.profile, ref = I.ref;
+  const sb = S.sim.bed, sw = S.sim.wake;
+  let bedAbs = sb < 15*60 ? sb + 1440 : sb, wakeAbs = sw + 1440; if (wakeAbs <= bedAbs) wakeAbs += 1440;
+  const onset = bedAbs + 15;
+  const sim = simulate(onset, wakeAbs, 0, P);
+  const t = { bedAbs, wakeAbs, onset, tst: (wakeAbs - onset) / 60 };
+  const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
+  const kd = pct(sim.sum.deep, ref.sum.deep), kr = pct(sim.sum.rem, ref.sum.rem);
+  const natWake = toMin(P.naturalWake), refBed = natWake - P.needH * 60;
+  let story;
+  if (t.tst < P.needH - 0.25 && kr < kd - 10) story = `Cutting the night short removes REM far faster than deep sleep. You keep ${kd}% of deep sleep but only ${kr}% of REM, because deep sleep is front-loaded by sleep pressure while REM builds up towards morning and your circadian low.`;
+  else if (bedAbs - (refBed + 1440) > 60 && kd + kr < 190) story = `Sleeping this far after your natural window, against your body clock, makes sleep lighter and more broken: you keep ${kd}% of deep sleep and ${kr}% of REM even with similar hours in bed.`;
+  else if (bedAbs - (refBed + 1440) > 60) story = `Going to bed late compresses your sleep into a circadian window where REM is concentrated. Deep sleep still comes first because pressure has built up, but the night ends before your late REM-rich cycles finish.`;
+  else if (bedAbs - (refBed + 1440) < -60 && t.tst <= P.needH + 0.25) story = `Going to bed early and waking early keeps deep sleep, but you wake before your body clock's REM peak (around ${fromMin(cbtMin(P))}), so REM is cut.`;
+  else story = `This window lines up with your body clock and need, so you get the full sequence: deep sleep front-loaded, REM building to a peak near ${fromMin(cbtMin(P))}.`;
+  return `<div class="chartwrap">${hypnogram(sim, t)}</div>
+      <div class="compare">
+        <div class="cmp"><span class="label">Asleep</span><span class="num">${hm(t.tst)}</span><span class="small muted">${hm(t.tst - P.needH)} vs need</span></div>
+        <div class="cmp"><span class="label" style="color:var(--deep)">Deep kept</span><span class="num">${kd}%</span><span class="small muted">${Math.round(sim.sum.deep)} of ${Math.round(ref.sum.deep)} min</span></div>
+        <div class="cmp"><span class="label" style="color:var(--rem)">REM kept</span><span class="num">${kr}%</span><span class="small muted">${Math.round(sim.sum.rem)} of ${Math.round(ref.sum.rem)} min</span></div>
+        <div class="cmp"><span class="label">Late sleep</span><span class="num">${hm(Math.max(0, t.tst - 4.5))}</span><span class="small muted">after the first 4.5 h</span></div>
+      </div>
+      <p>${esc(story)}</p>
+      <p class="small muted">Model: Borbély two-process model with deep sleep decaying at τ ≈ 4.2 h and REM gated by a circadian curve peaking 2.5 h before your natural wake time. Sleep more than an hour away from your ideal window is made lighter and more fragmented. It shows the typical shape of the night, not an individual measurement.</p>`;
+}
+
+function renderRecover(I) {
+  const P = S.profile, need = P.needH, debt = I.debt;
+  const ext = debt < 1 ? 0 : clamp(debt / 6, 0.5, 1.5);
+  const nights = ext ? Math.ceil(debt / (ext * 0.6)) : 0;
+  const wake = toMin(P.naturalWake);
+  const lat = 15;
+  const bed = wake - (need + ext) * 60 - lat;
+  const cafCut = bed - 8 * 60;
+  const plan = [];
+  for (let i = 0, d = debt; i < Math.min(nights, 14); i++) { d = Math.max(0, d - ext * 0.6); plan.push({ day: shift(S.date, i), debt: d }); }
+  $("p-recover").innerHTML = `<div class="stack">
+    <div class="grid2">
+      <div class="panel stack">
+        <div class="label">Tonight</div>
+        <h2>In bed by <span class="mono" style="color:var(--accent)">${fromMin(bed)}</span>, wake at <span class="mono">${fromMin(wake)}</span></h2>
+        <p>${debt < 1 ? `You're paid up. Keep ${hm(need)} at the same times each night. Regularity protects you more than occasional long sleeps.` :
+          `That's your ${hm(need)} need plus <b>${hm(ext)}</b> of repayment. At this pace your ${hm(debt)} debt clears in about <b>${nights} night${nights === 1 ? "" : "s"}</b>.`}</p>
+        <dl class="stats" style="margin:0">
+          <div class="stat"><div class="label">Last caffeine</div><div class="v mono" style="font-size:1.2rem">${fromMin(cafCut)}</div></div>
+          <div class="stat"><div class="label">Nap if needed</div><div class="v mono" style="font-size:1.2rem">≤ 20 min</div></div>
+          <div class="stat"><div class="label">Nap before</div><div class="v mono" style="font-size:1.2rem">15:00</div></div>
+          <div class="stat"><div class="label">Lie-in limit</div><div class="v mono" style="font-size:1.2rem">+1 h</div></div>
+        </dl>
+      </div>
+      <div class="panel stack">
+        <div class="label">Repayment curve</div>
+        ${plan.length ? `<div class="tablewrap"><table><thead><tr><th>Morning</th><th>Sleep</th><th>Debt after</th></tr></thead><tbody>${plan.map(p => `<tr><td>${esc(niceDate(p.day))}</td><td class="mono">${hm(need + ext)}</td><td class="mono">${hm(p.debt)}</td></tr>`).join("")}</tbody></table></div>` : `<p class="muted">No repayment needed.</p>`}
+        <p class="small muted">Extra sleep is credited at 60% because recovery sleep is less efficient than the sleep you lost. It took about 4 nights of unrestricted sleep to recover from 1 h of debt (Kitamura 2016).</p>
+      </div>
+    </div>
+    <div class="panel prose">
+      <h2>Getting back on top without a rebound</h2>
+      <ul class="tips">
+        <li><b class="n">1</b><span><b>Anchor your wake time; move bedtime earlier.</b> A fixed wake time keeps your body clock and morning light signal stable. Sleeping in shifts the clock later and makes the next night harder (social jetlag).</span></li>
+        <li><b class="n">2</b><span><b>Repay in small steps, at most 1–1.5 h extra a night.</b> Bigger jumps mean lying awake, because sleep pressure isn't high enough. Recovery comes in order: deep sleep rebounds first, REM over the following nights.</span></li>
+        <li><b class="n">3</b><span><b>Don't rely on one long weekend sleep.</b> A single 10 h night after five 4 h nights did not restore attention (Banks 2010), and weekend catch-up did not fix insulin sensitivity (Depner 2019).</span></li>
+        <li><b class="n">4</b><span><b>Nap smart.</b> 10–20 min before mid-afternoon improves alertness without grogginess or stealing deep sleep from tonight. A 26 min nap improved pilots' performance by 34% (NASA, Rosekind 1994). Longer naps pay back debt but delay tonight's sleep.</span></li>
+        <li><b class="n">5</b><span><b>Bank sleep before a short night you know is coming.</b> A week of 10 h in bed before restriction cut the performance drop and sped recovery (Rupp 2009).</span></li>
+        <li><b class="n">6</b><span><b>Caffeine masks debt rather than paying it.</b> It blocks adenosine receptors but the adenosine is still there. Stop 8 h before bed.</span></li>
+        <li><b class="n">7</b><span><b>Bright light in the first hour after waking, dim light 2 h before bed.</b> Morning light advances the clock so an earlier bedtime feels natural; evening light suppresses melatonin by about 50% (Gooley 2011).</span></li>
+        <li><b class="n">8</b><span><b>Skip alcohol while repaying.</b> It sedates but suppresses REM, the stage most likely to be in deficit.</span></li>
+      </ul>
+    </div>
+  </div>`;
+}
+
+function renderNights(I) {
+  const n = S.editing || S.nights[S.date] || { date: S.date, bed:"23:00", wake:"07:00", latency:15, waso:20, quality:3 };
+  const dis = S.canWrite ? "" : "disabled";
+  const list = Object.values(S.nights).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 21);
+  const hasEx = Object.values(S.nights).some(x => x.example);
+  $("p-nights").innerHTML = `<div class="stack">
+    <div class="panel stack">
+      <div class="row"><h2>Night before ${esc(niceDate(S.date))}</h2>${S.nights[S.date] ? `<span class="pill neutral">editing saved night</span>` : ""}</div>
+      <div class="form">
+        <label class="field"><span class="label">Into bed</span><input type="time" id="f-bed" value="${esc(n.bed)}" ${dis}></label>
+        <label class="field"><span class="label">Woke up</span><input type="time" id="f-wake" value="${esc(n.wake)}" ${dis}></label>
+        <label class="field"><span class="label">Time to fall asleep (min)</span><input type="number" id="f-latency" min="0" max="240" value="${esc(n.latency ?? 15)}" ${dis}></label>
+        <label class="field"><span class="label">Awake during night (min)</span><input type="number" id="f-waso" min="0" max="480" value="${esc(n.waso ?? 0)}" ${dis}></label>
+        <label class="field"><span class="label">Nap (min)</span><input type="number" id="f-napMin" min="0" max="240" value="${esc(n.napMin ?? 0)}" ${dis}></label>
+        <label class="field"><span class="label">Alcohol (drinks)</span><input type="number" id="f-alcohol" min="0" max="20" step="0.5" value="${esc(n.alcohol ?? 0)}" ${dis}></label>
+        <label class="field"><span class="label">Last caffeine</span><input type="time" id="f-caffeineLast" value="${esc(n.caffeineLast || "")}" ${dis}></label>
+      </div>
+      <div class="field"><span class="label">How rested do you feel?</span><div class="qual" role="group">${[1,2,3,4,5].map(q => `<button data-q="${q}" aria-pressed="${Number(n.quality) === q}" ${dis}>${["Wrecked","Poor","OK","Good","Great"][q-1]}</button>`).join("")}</div></div>
+      <details><summary class="small" style="cursor:pointer;color:var(--accent)">From a wearable (optional)</summary>
+        <div class="form" style="margin-top:10px">
+          <label class="field"><span class="label">Deep (min)</span><input type="number" id="f-deep" min="0" value="${esc(n.stages?.deep ?? "")}" ${dis}></label>
+          <label class="field"><span class="label">REM (min)</span><input type="number" id="f-rem" min="0" value="${esc(n.stages?.rem ?? "")}" ${dis}></label>
+          <label class="field"><span class="label">Light (min)</span><input type="number" id="f-light" min="0" value="${esc(n.stages?.light ?? "")}" ${dis}></label>
+        </div></details>
+      <label class="field"><span class="label">Notes</span><textarea id="f-notes" rows="2" ${dis}>${esc(n.notes || "")}</textarea></label>
+      <div class="row"><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="saveNight" ${dis}>Save night</button>${S.nights[S.date] ? `<button class="btn danger" id="delNight" ${dis}>Delete</button>` : ""}</div><span class="small muted" id="saveMsg"></span></div>
+    </div>
+    <div class="panel">
+      <div class="row" style="margin-bottom:6px"><h2>Recent nights</h2>${hasEx && S.canWrite ? `<button class="btn ghost" id="clearEx">Remove example nights</button>` : ""}</div>
+      ${list.length ? `<div class="nights">${list.map(x => { const t = nightTimes(x); if (!t) return ""; const sc = 12 * 60; const L = v => clamp((v - (18*60)) / sc * 100, 0, 100);
+        return `<div class="night"><button class="x" data-open="${esc(x.date)}" style="text-align:left"><b>${esc(niceDate(x.date))}</b>${x.example ? '<br><span class="pill neutral">example</span>' : ""}</button>
+          <div class="nbar" title="${esc(x.bed)}–${esc(x.wake)}"><i style="left:${L(t.bedAbs)}%;width:${L(t.wakeAbs) - L(t.bedAbs)}%;background:linear-gradient(90deg,var(--deep) 0%,var(--deep) ${Math.min(100, 4.5 / t.tib * 100)}%,var(--rem) ${Math.min(100, 4.5 / t.tib * 100)}%)"></i></div>
+          <span class="mono small">${hm(t.tst)}</span><span class="small muted mono">${esc(x.bed)}–${esc(x.wake)}</span></div>`; }).join("")}</div>
+        <p class="small muted" style="margin-top:8px">Bars span 18:00 to 06:00 the next evening. Blue is the first 4.5 h of the night, violet the rest.</p>` : `<div class="empty">No nights yet.</div>`}
+    </div></div>`;
+}
+
+function renderSettings() {
+  const p = S.profile, dis = S.canWrite ? "" : "disabled";
+  $("p-settings").innerHTML = `<div class="stack">
+    <div class="panel stack">
+      <div class="row"><h2>Your sleep profile</h2><span class="small" id="profMsg" style="color:var(--good)"></span></div>
+      ${p.placeholder ? `<div class="status warn">Placeholder values. Set your sleep need and natural wake time so debt and timing are calculated for you.</div>` : ""}
+      <div class="form">
+        <label class="field"><span class="label">Sleep need (hours)</span><input type="number" id="p-needH" min="5" max="11" step="0.25" value="${esc(p.needH)}" ${dis}></label>
+        <label class="field"><span class="label">Natural wake time</span><input type="time" id="p-naturalWake" value="${esc(p.naturalWake)}" ${dis}></label>
+        <label class="field"><span class="label">Age</span><input type="number" id="p-age" min="14" max="100" value="${esc(p.age)}" ${dis}></label>
+      </div>
+      <p class="small muted">To find your need: on holiday with no alarm, after the first 3–4 days of catch-up, average how long you sleep. Most adults land between 7.5 and 8.5 h. Natural wake time is when you wake on free days without an alarm. It sets your body-clock estimate (core temperature minimum ≈ 2.5 h before).</p>
+    </div>
+    <div class="panel prose">
+      <h2>How the numbers are worked out</h2>
+      <p><b>Sleep time</b> = time in bed − time to fall asleep − time awake in the night.</p>
+      <p><b>Debt</b> is a 14-night ledger. Each short night adds its shortfall; each extra hour (naps up to 1.5 h included) repays 0.6 h. Nights you didn't log are left out rather than guessed.</p>
+      <p><b>Stages</b> are estimated with the two-process model unless you enter wearable totals: deep sleep tracks homeostatic pressure decaying with τ ≈ 4.2 h; REM follows ~90-min cycles and a circadian curve peaking 2.5 h before your natural wake time. Losses compare your night with an ideal night of your need ending at your natural wake time.</p>
+      <p><b>Body impact</b> scores rise with the indicator each system is most sensitive to, calibrated to the effect sizes in the cited studies. They show where strain is likely, not a diagnosis. If you snore, gasp at night or are sleepy despite enough hours, ask a doctor about sleep apnoea; tracking can't detect it.</p>
+      <p class="small muted">Key references: Borbély 1982 & 2016 (two-process model); Dijk & Czeisler 1995 (circadian REM); Van Dongen 2003; Banks 2010; Kitamura 2016; Depner 2019; Rupp 2009; Watson et al. 2015 AASM/SRS consensus (adults ≥ 7 h); Hirshkowitz 2015 National Sleep Foundation durations; plus the studies listed on each body-system card.</p>
+    </div></div>`;
+}
+
+/* ================= events ================= */
+document.addEventListener("click", e => {
+  const t = e.target.closest("button, a"); if (!t) return;
+  if (t.dataset.go) { e.preventDefault(); S.tab = t.dataset.go; render(); return; }
+  if (t.id === "prev") { S.date = shift(S.date, -1); S.editing = null; render(); }
+  else if (t.id === "next") { S.date = shift(S.date, 1); S.editing = null; render(); }
+  else if (t.id === "today") { S.date = todayStr(); S.editing = null; render(); }
+  else if (t.id && t.id.startsWith("t-")) { S.tab = t.id.slice(2); try { localStorage.setItem("sleepTab", S.tab); } catch {} render(); }
+  else if (t.dataset.q) { S.editing = { ...readForm(), quality: Number(t.dataset.q) }; render(); }
+  else if (t.dataset.open) { S.date = t.dataset.open; S.editing = null; render(); }
+  else if (t.id === "saveNight") saveNight();
+  else if (t.id === "delNight") delNight();
+  else if (t.id === "clearEx") clearExamples();
+});
+document.addEventListener("input", e => {
+  if (e.target.id === "simBed") { S.sim.bed = (18*60 + Number(e.target.value)) % 1440; renderPhases(indicators()); }
+  if (e.target.id === "simWake") { S.sim.wake = (3*60 + Number(e.target.value)) % 1440; renderPhases(indicators()); }
+});
+document.addEventListener("change", e => {
+  const id = e.target.id; if (!id.startsWith("p-") || !S.canWrite) return;
+  const k = id.slice(2); let v = e.target.value; if (k !== "naturalWake") v = Number(v);
+  S.profile = { ...S.profile, [k]: v, placeholder:false }; render();
+  if (S.db) S.db.doc("config/profile").set({ ...S.profile }).then(() => { const m = $("profMsg"); if (m) m.textContent = "Saved"; }).catch(err => setStatus("Couldn't save settings: " + (err?.message || err?.code), true));
+});
+$("date").addEventListener("change", e => { if (e.target.value) { S.date = e.target.value; S.editing = null; render(); } });
+
+function readForm() {
+  const v = id => $(id)?.value ?? "";
+  const num = id => v(id) === "" ? null : Number(v(id));
+  const st = { deep:num("f-deep"), rem:num("f-rem"), light:num("f-light") };
+  const prev = S.editing || S.nights[S.date] || {};
+  return { date:S.date, bed:v("f-bed"), wake:v("f-wake"), latency:num("f-latency") ?? 0, waso:num("f-waso") ?? 0, napMin:num("f-napMin") ?? 0, alcohol:num("f-alcohol") ?? 0,
+    caffeineLast:v("f-caffeineLast") || null, quality: prev.quality ?? 3, notes:v("f-notes"), ...(st.deep != null || st.rem != null ? { stages:st } : {}) };
+}
+let writing = Promise.resolve();
+function saveNight() {
+  const n = readForm();
+  if (!n.bed || !n.wake) { $("saveMsg").textContent = "Enter both bed and wake times."; return; }
+  delete n.example; S.nights[S.date] = n; S.editing = null; render();
+  writing = writing.then(() => S.db.doc("nights/" + S.date).set(n)).then(() => { const m = $("saveMsg"); if (m) m.textContent = "Saved"; }).catch(err => setStatus("Couldn't save: " + (err?.message || err?.code), true));
+}
+function delNight() { delete S.nights[S.date]; render(); writing = writing.then(() => S.db.doc("nights/" + S.date).delete()).catch(() => {}); }
+function clearExamples() { const ids = Object.values(S.nights).filter(n => n.example).map(n => n.date); ids.forEach(d => delete S.nights[d]); render();
+  writing = ids.reduce((p, d) => p.then(() => S.db.doc("nights/" + d).delete()), writing).catch(() => {}); }
+function setStatus(text, warn) { const s = $("status"); if (!text) { s.hidden = true; return; } s.hidden = false; s.textContent = text; s.classList.toggle("warn", !!warn); }
+
+/* ================= boot ================= */
+try { const t = localStorage.getItem("sleepTab"); if (["impact","phases","recover","nights","settings"].includes(t)) S.tab = t; } catch {}
+S.sim.wake = toMin(S.profile.naturalWake); S.sim.bed = (S.sim.wake - S.profile.needH * 60 + 1440) % 1440;
+render();
+(async () => {
+  const c = window.claude;
+  if (!c?.use) { setStatus("Open this page on claude.ai or in the Claude app to see your sleep log.", true); return; }
+  const [db, user] = await Promise.all([c.use("db"), c.use("user")]);
+  if (!db) { setStatus("Your sleep log isn't available in this view. Sign in on claude.ai.", true); return; }
+  S.db = db; const cw = user ? await user.can("data.write") : null; S.canWrite = cw !== false;
+  const timer = setTimeout(() => setStatus("Your sleep log can't be reached yet. It will appear when the connection returns.", true), 10000);
+  const done = () => { clearTimeout(timer); setStatus(null); };
+  let simInit = false;
+  db.doc("config/profile").onSnapshot(s => { if (s.exists) S.profile = { ...DEFAULT_PROFILE, ...s.data() };
+    if (!simInit) { simInit = true; S.sim.wake = toMin(S.profile.naturalWake); S.sim.bed = (S.sim.wake - S.profile.needH * 60 + 1440) % 1440; }
+    if (!s.metadata.fromCache) done(); render(); }, err => { clearTimeout(timer); setStatus("Couldn't load settings: " + err.message, true); });
+  db.collection("nights").onSnapshot(q => { const m = {}; for (const d of q.docs) m[d.id] = { date:d.id, ...d.data() }; S.nights = m; if (!q.metadata.fromCache) done(); render(); }, err => { clearTimeout(timer); setStatus("Couldn't load nights: " + err.message, true); });
+  db.collection("nutrition").onSnapshot(q => { const m = {}; for (const d of q.docs) m[d.id] = { date:d.id, ...d.data() }; S.nutrition = m; render(); }, () => {});
+})();
+</script>
