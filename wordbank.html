@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Character Word Banks</title>
+<meta name="claude:search" content="A novelist's tool for keeping a word bank for each character, so their narration and dialogue keep a consistent sound. Words are grouped by theme on a type-specimen card, a voice profile measures length, hardness, Latinate and colloquial register, and new words are suggested from themed lexicons or by Claude. A passage checker highlights bank words in a draft and pulls out new candidates. Also known as a character lexicon, voice bible or style sheet.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600;7..72,700&family=Instrument+Sans:wght@400;500;600&display=swap">
+<style>
+/* VOICE everyday craft tool, quiet and bookish, the words themselves are the loud part
+   IDEA a printer's type specimen sheet: each character is a specimen card set in their own colour
+   PICTURE the open character's bank, typeset large by theme, with a voice gauge strip above it
+   COLOUR white paper, near-black ink, each character owns one flat colour field; slate for UI
+   TYPE Literata for words and names, Instrument Sans for controls
+   LAYOUT tabs across the top; specimen card left, suggestion tray right; passage check full width below; one column under 900px */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121316);--ink:light-dark(#17171a,#ecebe8);--mut:light-dark(#5d5f66,#a3a5ad);--line:light-dark(#dedfe3,#2c2e34);--panel:light-dark(#f4f4f6,#1a1c20);--c:#3b5bdb;--cs:color-mix(in srgb,var(--c) 14%,var(--bg));--cd:color-mix(in srgb,var(--c) 70%,var(--ink))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Literata,Georgia,serif;margin:0;letter-spacing:-.02em;line-height:1.05;text-wrap:balance}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--c);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+.top{border-bottom:1px solid var(--line);padding-top:18px}
+.top .wrap{display:flex;flex-wrap:wrap;align-items:end;gap:10px 24px}
+.top h1{font-size:clamp(24px,3vw,32px);padding-bottom:12px}
+.tabs{display:flex;gap:4px;overflow-x:auto;flex:1;scrollbar-width:thin}
+.tab{flex:none;border:1px solid var(--line);border-bottom:0;border-radius:10px 10px 0 0;padding:10px 16px;background:var(--panel);font-family:Literata,serif;font-weight:600;display:flex;align-items:center;gap:8px;min-height:44px}
+.tab i{width:10px;height:10px;border-radius:50%;background:var(--tc)}
+.tab[aria-selected=true]{background:var(--tc);color:#fff;border-color:var(--tc)}
+.tab.add{font-family:inherit;font-weight:500;color:var(--mut);background:none}
+.main{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:28px;padding-block:24px}
+@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}}
+.card{align-self:start;border-radius:16px;overflow:hidden;border:1px solid var(--line)}
+.head{background:var(--c);color:#fff;padding:22px 24px 18px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px}
+.head input.name{background:transparent;border:0;color:#fff;font:700 clamp(32px,4.5vw,48px)/1.05 Literata,serif;letter-spacing:-.02em;padding:0;width:100%}
+.head textarea{grid-column:1/-1;background:color-mix(in srgb,#000 14%,transparent);border:1px solid color-mix(in srgb,#fff 28%,transparent);color:#fff;border-radius:8px;padding:8px 10px;resize:vertical;min-height:44px;font-size:15px}
+.head textarea::placeholder{color:color-mix(in srgb,#fff 70%,transparent)}
+.hbtn{display:flex;gap:6px;align-items:start}
+.hbtn input[type=color]{width:44px;height:44px;border:2px solid #fff;border-radius:10px;padding:0;background:none}
+.ghost{background:color-mix(in srgb,#000 18%,transparent);border:1px solid color-mix(in srgb,#fff 35%,transparent);color:#fff;border-radius:10px;min-height:44px;padding:0 12px}
+.gauges{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 20px;padding:16px 24px;background:var(--cs);border-bottom:1px solid var(--line)}
+@media(max-width:600px){.gauges{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.g b{display:block;font-size:13px;font-weight:600}
+.g .tr{position:relative;height:8px;border-radius:4px;background:color-mix(in srgb,var(--c) 22%,var(--bg));margin:8px 0 4px}
+.g .tr span{position:absolute;top:-4px;width:16px;height:16px;border-radius:50%;background:var(--c);border:3px solid var(--bg);transform:translateX(-50%);transition:left .4s}
+.g small{display:flex;justify-content:space-between;color:var(--mut);font-size:13px}
+.spec{padding:8px 24px 20px}
+.grp{padding:14px 0;border-bottom:1px solid var(--line)}
+.grp:last-child{border-bottom:0}
+.grp h3{font:600 14px/1.3 "Instrument Sans",sans-serif;color:var(--mut);margin-bottom:8px;display:flex;gap:8px;align-items:baseline}
+.grp h3 em{font-style:normal;font-weight:400}
+.words{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:baseline}
+.w{border:0;background:none;padding:2px 0;font-family:Literata,serif;font-size:22px;color:var(--ink);border-bottom:2px solid transparent;text-align:start}
+.w.fav{font-size:30px;font-weight:700;color:var(--cd)}
+.w.note::after{content:"*";color:var(--c)}
+.w:hover,.w[aria-expanded=true]{border-bottom-color:var(--c)}
+.w.hit{background:var(--cs)}
+.empty{color:var(--mut);padding:24px 0}
+.addrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,10em) auto;gap:8px;padding:16px 24px;border-top:1px solid var(--line);background:var(--panel)}
+@media(max-width:600px){.addrow{grid-template-columns:minmax(0,1fr) auto}#addt{grid-column:1/-1;grid-row:2}}
+input[type=text],select,textarea.box{border:1px solid var(--line);background:var(--bg);border-radius:10px;min-height:44px;padding:8px 12px;font-size:16px;width:100%}
+.btn{border:0;border-radius:10px;min-height:44px;padding:0 16px;background:var(--c);color:#fff;font-weight:600;white-space:nowrap}
+.btn.sec{background:var(--panel);color:var(--ink);border:1px solid var(--line)}
+.btn:disabled{opacity:.5;cursor:default}
+.pop{margin:4px 0 6px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,10em);gap:8px;width:100%}
+.pop .acts{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}
+.pop .acts .btn{min-height:40px;padding:0 12px;font-size:14px}
+.tray{display:grid;gap:16px;align-content:start}
+.panel{border:1px solid var(--line);border-radius:16px;padding:18px}
+.panel h2{font-size:24px;margin-bottom:4px}
+.panel p.sub{margin:0 0 12px;color:var(--mut);font-size:15px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;max-height:212px;overflow-y:auto;padding:2px}
+.chip{border:1px solid var(--line);background:var(--bg);border-radius:999px;min-height:36px;padding:0 12px;font-size:14px}
+.chip[aria-pressed=true]{background:var(--c);border-color:var(--c);color:#fff}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.row>input{flex:1 1 12em}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:none;min-height:40px;padding:0 12px;font-size:14px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.sugs{list-style:none;margin:12px 0 0;padding:0;display:grid}
+.sugs li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.sugs .sw{font:600 20px/1.2 Literata,serif}
+.sugs .why{grid-column:1;color:var(--mut);font-size:14px}
+.sugs button{grid-row:1/3;grid-column:2;width:44px;height:44px;border-radius:50%;border:1px solid var(--c);background:var(--bg);color:var(--c);font-size:22px;line-height:1}
+.sugs li.added{opacity:.45}
+.status{color:var(--mut);font-size:14px;margin-top:10px;min-height:1.4em}
+.check{border-top:1px solid var(--line);padding-block:24px 40px}
+.check .cols{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:24px;margin-top:12px}
+@media(max-width:900px){.check .cols{grid-template-columns:minmax(0,1fr)}}
+.check textarea.box{min-height:180px;resize:vertical;font:17px/1.6 Literata,serif}
+.read{font:17px/1.7 Literata,serif;padding:14px 16px;border:1px solid var(--line);border-radius:12px;max-height:340px;overflow-y:auto;white-space:pre-wrap}
+.read mark{background:var(--cs);color:inherit;border-bottom:2px solid var(--c);padding:0 1px}
+.cand{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.cand button{border:1px dashed var(--c);background:none;border-radius:999px;min-height:36px;padding:0 12px;font-family:Literata,serif}
+.stat{font:700 clamp(32px,5vw,44px)/1 Literata,serif;color:var(--cd)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 12px 10px 16px;display:flex;gap:12px;align-items:center;z-index:5;max-width:calc(100% - 32px)}
+.toast[hidden]{display:none}
+.toast button{background:none;border:1px solid currentColor;color:inherit;border-radius:8px;min-height:36px;padding:0 10px}
+.foot{display:flex;flex-wrap:wrap;gap:8px;padding:0 24px 18px;background:var(--bg)}
+.note{font-size:13px;color:var(--mut)}
+dialog{border:1px solid var(--line);border-radius:16px;background:var(--bg);color:var(--ink);max-width:min(560px,calc(100% - 32px));width:100%}
+dialog::backdrop{background:rgb(0 0 0/.4)}
+@media(prefers-reduced-motion:reduce){.g .tr span{transition:none}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap"><h1>Character word banks</h1><div class="tabs" id="tabs" role="tablist"></div></div></header>
+<div class="wrap">
+<main class="main">
+  <section class="card" id="card" aria-label="Word bank">
+    <div class="head">
+      <input class="name" id="cname" aria-label="Character name" maxlength="40">
+      <div class="hbtn"><input type="color" id="ccol" aria-label="Character colour"><button class="ghost" id="cdel" title="Delete character">Delete</button></div>
+      <textarea id="cnote" rows="2" placeholder="How do they sound? Background, education, habits of speech" aria-label="Voice notes"></textarea>
+    </div>
+    <div class="gauges" id="gauges"></div>
+    <div class="spec" id="spec"></div>
+    <form class="addrow" id="addf">
+      <input type="text" id="addw" placeholder="Add words or phrases, comma separated" aria-label="New words" autocomplete="off">
+      <input type="text" id="addt" list="tl" aria-label="Theme for new words" placeholder="Theme" autocomplete="off"><datalist id="tl"></datalist>
+      <button class="btn">Add</button>
+    </form>
+    <div class="foot" style="padding-top:14px"><button class="btn sec" id="copyb">Copy bank</button><button class="btn sec" id="dlb">Download JSON</button><label class="btn sec" style="display:inline-flex;align-items:center">Import JSON<input type="file" id="imp" accept=".json,application/json" hidden></label><span class="note" id="savest" style="align-self:center"></span></div>
+  </section>
+
+  <aside class="tray">
+    <section class="panel" aria-labelledby="sh">
+      <h2 id="sh">Suggest words</h2>
+      <p class="sub">Pick themes, then draw from the built-in lexicon or ask Claude for words in this voice.</p>
+      <div class="chips" id="themes"></div>
+      <div class="row"><input type="text" id="ctheme" placeholder="Or any theme: hospital night shift, 1990s Toronto" aria-label="Custom theme"></div>
+      <div class="row">
+        <div class="seg" role="group" aria-label="Fit"><button id="mMatch" aria-pressed="true">Match voice</button><button id="mStretch" aria-pressed="false">Stretch it</button></div>
+        <button class="btn sec" id="lexb">From lexicon</button>
+        <button class="btn" id="aib" hidden>Ask Claude</button>
+      </div>
+      <ul class="sugs" id="sugs"></ul>
+      <div class="status" id="sstat"></div>
+    </section>
+  </aside>
+</main>
+
+<section class="check" aria-labelledby="ch">
+  <h2 id="ch" style="font-size:32px">Check a passage</h2>
+  <p class="note" style="font-size:15px;margin:6px 0 0">Paste dialogue or narration. Bank words are marked; frequent words that aren't in the bank are offered as candidates.</p>
+  <div class="cols">
+    <div><textarea class="box" id="pass" aria-label="Passage"></textarea><div class="read" id="read" style="margin-top:12px" hidden></div></div>
+    <div><div class="stat" id="cov">–</div><div class="note" id="covn">Paste a passage to see how much of it draws on the bank.</div><h3 style="font:600 15px Instrument Sans,sans-serif;margin-top:18px">Candidates from the passage</h3><div class="cand" id="cand"></div></div>
+  </div>
+</section>
+</div>
+<div class="toast" id="toast" hidden role="status"><span id="tmsg"></span><button id="tundo">Undo</button></div>
+<dialog id="dlg"><form method="dialog"><h2 style="font-size:24px" id="dlgt"></h2><p id="dlgm"></p><div class="row"><button class="btn" value="ok" id="dlgok">Delete</button><button class="btn sec" value="cancel">Keep</button></div></form></dialog>
+
+<script>
+{
+// ---------- Lexicon: theme -> [register, words]. register: f formal, n neutral, c colloquial
+const LEX={
+"Clinical & medical":["f","intensivist comorbidity prognosis chronic acute persistent recurrent intubate sedation barbiturate morphine dosage contraindicated benign lesion triage ventilator saturation pneumothorax bronchial palliative sterile catheter suture biopsy remission relapse symptomatic idiopathic diagnosis discharge isolation admitted vitals"],
+"Economics & money":["f","margin liquidity leverage equity premium deficit surplus inflation discount markup collateral dividend yield arbitrage depreciation insolvent solvency incentive scarcity opportunity cost amortize ledger interest principal capital overhead tariff GST subsidy net gross"],
+"Restraint & calm":["n","measured quiet steady even placid composed level still mild patient careful deliberate considered evenly gently presumably perhaps reasonably modest temperate unhurried settle hold"],
+"Teen slang, 1990s":["c","whatever totally gonna wanna kinda sorta dude loser grody sketchy psyched bogus wicked phat booyah as if whatever talk to the hand buggin' chill trippin' lame sweet harsh dweeb no way duh not!"],
+"Blunt & profane":["c","garbage crap shit damn hell freaking bloody piss off screw it ass pissed jerk dumb nah huh yeah right load of garbage get lost shut up whatever"],
+"Industry & labour":["n","shift foreman lathe rivet weld girder smelt slag furnace overtime union picket payroll forklift steel foundry gauge bolt grease timecard lunch pail layoff plant floor quota"],
+"Music & performance":["n","recital cadenza legato staccato arpeggio octave tempo rubato fermata pianissimo forte scales etude sonata nocturne pedal phrasing encore stage fright repertoire metronome keys accompanist sight-read"],
+"Winter & cold":["n","slush frost hoarfrost sleet rime drift squall windchill salt-stained parka mitts toque thaw freeze-up black ice snowbank brittle numb bitter overcast grey"],
+"Decay & blight":["n","scruffy blighted dingy peeling rust mildew rot boarded sagging gutted derelict crumbling grimy shabby stained warped condemned weeds chainlink damp"],
+"Wealth & privilege":["n","ravine condo lakefront estate cottage country club tennis summering trust fund heirloom gated foyer chandelier valet sommelier private school allowance tuition portfolio"],
+"Law & policing":["f","statement custody warrant affidavit plaintiff counsel testimony evidence fingerprints detain charge acquit verdict probation parole jurisdiction subpoena precinct cruiser"],
+"Grief & loss":["n","hollow ache absence wake eulogy casket mourn widow orphan grave vigil numb keepsake remains unspoken threadbare echo empty chair"],
+"Tenderness":["n","hush cradle tuck mend soften warm lull nestle linger gentle cherish fond dear graze brush murmur hold close"],
+"Violence":["n","bruise split crack snap gash blunt strike lunge slam shove choke welt fracture bleed knuckle swing break"],
+"Smoke & fire":["n","ember ash cinder soot singe smoulder flare spark char kindling acrid blaze haze drag exhale lighter flick butt"],
+"Old world & immigrant":["n","babushka baba dido varenyky borshch kovbasa paska enclave high-rise church basement old country remittance accent icon pysanka"],
+"Academic & Latinate":["f","consequently notwithstanding ostensibly paradigm hypothesis methodology empirical subsequent heretofore inherent prerequisite tangential synthesis nuance cognizant articulate ameliorate juxtapose"],
+"Sea & ships":["n","hull keel stern bow mast rigging brine swell squall gale ballast anchor fathom tide wake shoal spray salt"],
+"Earth & farm":["n","furrow loam silt harrow thresh chaff barn hayloft paddock fallow sow reap muck tractor fencepost dirt road"],
+"Science & lab":["f","beaker pipette titrate reagent control variable hypothesis catalyst compound solvent specimen centrifuge enzyme isotope molecule"],
+"Domestic & kitchen":["n","kettle linoleum laundry dishrag casserole leftovers pantry stovetop dish soap thermos lunchbox ironing board hand-me-down"],
+"Faith & liturgy":["f","vespers liturgy psalm vestry chalice rosary penance absolution sacrament novena benediction icon incense pew blessed"],
+"Theatre & drama":["n","cue blocking wings downstage curtain call understudy monologue soliloquy rehearsal improv prop green room ham it up"],
+"Archaic & literary":["f","wherefore anon betwixt thither henceforth forsooth hitherto erstwhile yonder perchance lest nigh whence beseech"],
+"Sport":["n","huddle scrimmage tackle drill overtime playoffs bench starter rookie varsity end zone sidelines locker room coach"],
+"City & street":["n","streetcar subway token bus shelter variety store laundromat corner plaza strip mall overpass alley transit parkade"]
+};
+const THEMES=Object.keys(LEX).map(k=>({name:k,reg:LEX[k][0],words:LEX[k][1].split(" ")}));
+// glue known multiword phrases back together
+const PH=["opportunity cost","as if","talk to the hand","no way","screw it","yeah right","load of garbage","get lost","shut up","piss off","lunch pail","plant floor","stage fright","black ice","country club","trust fund","private school","empty chair","hold close","old country","church basement","curtain call","green room","ham it up","end zone","locker room","variety store","bus shelter","strip mall","dish soap","ironing board","dirt road","control variable","boarded","net","gross"];
+THEMES.forEach(t=>{let s=" "+t.words.join(" ")+" ";for(const p of PH)if(p.includes(" ")&&s.includes(" "+p+" "))s=s.replace(" "+p+" "," "+p.replace(/ /g,"_")+" ");t.words=s.trim().split(" ").map(w=>w.replace(/_/g," "))});
+const COLLOQ=new Set(THEMES.filter(t=>t.reg=="c").flatMap(t=>t.words.map(w=>w.toLowerCase())));
+const FORMAL=new Set(THEMES.filter(t=>t.reg=="f").flatMap(t=>t.words.map(w=>w.toLowerCase())));
+
+// ---------- Sound features
+const syl=w=>{w=w.toLowerCase().replace(/[^a-z]/g,"");if(!w)return 0;let n=(w.match(/[aeiouy]+/g)||[]).length;if(/[^l]e$/.test(w)&&n>1)n--;return Math.max(1,n)};
+const feat=phrase=>{const toks=phrase.toLowerCase().split(/[\s-]+/).filter(Boolean);let s=0,h=0,c=0,lat=0;for(const t of toks){s+=syl(t);const cons=t.replace(/[^a-z]/g,"").replace(/[aeiouy]/g,"");c+=cons.length;h+=(cons.match(/[bcdgkpqtx]/g)||[]).length;if(syl(t)>=3&&/(tion|sion|ity|ous|ate|ive|ence|ance|ment|ary|ical|ism|ize|ise|ure|ic|al|ent|ant)$/.test(t))lat++}
+  const lw=phrase.toLowerCase();const coll=COLLOQ.has(lw)||/'|in'$|^(gonna|wanna|kinda|sorta|nah|yeah|huh|augh|ain't)$/.test(lw);const form=FORMAL.has(lw)||lat>0;
+  return{len:s/Math.max(1,toks.length),hard:c?h/c:0,lat:lat?1:0,col:coll?1:form?0:.35}};
+const N=v=>Math.max(0,Math.min(1,v));
+const prof=words=>{if(!words.length)return null;let a={len:0,hard:0,lat:0,col:0};for(const w of words){const f=feat(w.w);for(const k in a)a[k]+=f[k]}for(const k in a)a[k]/=words.length;return a};
+const scaled=p=>({len:N((p.len-1)/2.5),hard:N((p.hard-.25)/.4),lat:N(p.lat*2.5),col:N(p.col)});
+const GAUGES=[["len","Word length","clipped","polysyllabic"],["hard","Consonants","soft","hard"],["lat","Diction","plain","Latinate"],["col","Register","formal","colloquial"]];
+
+// ---------- Sample data (from the author's excerpt)
+const uid=()=>Math.random().toString(36).slice(2,10);
+const mk=(name,color,note,groups)=>({id:uid(),name,color,note,themes:Object.keys(groups),words:Object.entries(groups).flatMap(([t,s])=>s.split(",").map(x=>x.trim()).filter(Boolean).map(w=>({w:w.replace(/^\*/,""),t,fav:w.startsWith("*"),n:""})))});
+const SAMPLE=()=>[
+ mk("Marlo","#2f6db5","Calm, exact, a little old before his time. Medical vocabulary from a sickly childhood, economics from school. Corrects people gently. Rarely swears.",{"Clinical & medical":"*intensivist,comorbidities,persistent,recurrent,pneumothorax,barbiturate,isolation,nicotine","Economics & money":"*inflating,discount,insurance,GST,the cost,cover the basics","Restraint & calm":"*hesitant,grave,modest,probably,actually,I don't mind,it's just a game,give her my best wishes"}),
+ mk("Cora","#d0453a","Fourteen. Blunt, scornful, quick to mock anything that sounds grown-up. Talks in exclamations and shrugs.",{"Blunt & profane":"*garbage,shit,huh,nah,augh,kick its ass,what a load of garbage","Teen slang, 1990s":"*gonna,like,obviously,whatever,so old","Domestic & kitchen":"pocket money,variety store,pretzel sticks"}),
+ mk("Faulkner","#4d7a3a","Older brother figure. Few words, physical, threatens and then helps anyway.",{"Blunt & profane":"*fancy shit,see if I care,the street","Economics & money":"money,the basics,all figured out,insurance","Industry & labour":"reins,waste"})
+];
+let chars=[],cur=null,mode="match",selThemes=new Set(),openWord=null,undo=null,dirty=new Set(),dbRef=null,ready=false;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const C=()=>chars.find(c=>c.id==cur)||chars[0];
+const LS="wordbanks.v1";
+const lsLoad=()=>{try{return JSON.parse(localStorage.getItem(LS)||"null")}catch(e){return null}};
+const lsSave=()=>{try{localStorage.setItem(LS,JSON.stringify({chars,cur}))}catch(e){}};
+const clean=c=>({id:String(c.id||uid()),name:String(c.name||"Unnamed").slice(0,40),color:/^#[0-9a-f]{6}$/i.test(c.color)?c.color:"#555a66",note:String(c.note||""),themes:Array.isArray(c.themes)?c.themes.map(String):[],words:Array.isArray(c.words)?c.words.filter(w=>w&&w.w).map(w=>({w:String(w.w),t:String(w.t||"Unsorted"),fav:!!w.fav,n:String(w.n||"")})):[]});
+
+// ---------- Saving: localStorage always, Claude db when available
+let saveT=null;
+let seeded=false;
+const touch=(c)=>{if(!seeded){chars.forEach(x=>dirty.add(x.id));seeded=true}dirty.add(c.id);lsSave();clearTimeout(saveT);saveT=setTimeout(flush,700);$("savest").textContent=dbRef?"Saving…":"Saved in this browser"};
+let flushing=false;
+async function flush(){if(!dbRef||!ready||flushing)return;flushing=true;try{while(dirty.size){const id=[...dirty][0];dirty.delete(id);const c=chars.find(x=>x.id==id);try{if(c)await dbRef.doc("char-"+id).set(JSON.parse(JSON.stringify(c)));else await dbRef.doc("char-"+id).delete()}catch(e){$("savest").textContent=e&&e.code=="quota_exceeded"?"Storage full: delete a character":"Couldn't save to your account; kept in this browser";flushing=false;return}}$("savest").textContent="Saved to your account"}finally{flushing=false}}
+
+// ---------- Render
+function setColor(){document.documentElement.style.setProperty("--c",C().color)}
+function renderTabs(){$("tabs").innerHTML=chars.map(c=>`<button class="tab" role="tab" style="--tc:${esc(c.color)}" aria-selected="${c.id==cur}" data-id="${esc(c.id)}"><i></i>${esc(c.name)}</button>`).join("")+`<button class="tab add" id="newc">+ Character</button>`}
+function renderGauges(){const c=C(),p=prof(c.words);if(!p){$("gauges").innerHTML=`<p class="note" style="grid-column:1/-1;margin:0">Add a few words to see this voice's profile.</p>`;return}const s=scaled(p);
+  $("gauges").innerHTML=GAUGES.map(([k,l,a,b])=>`<div class="g"><b>${l}</b><div class="tr"><span style="left:${(s[k]*100).toFixed(1)}%"></span></div><small><span>${a}</span><span>${b}</span></small></div>`).join("")}
+function themeList(){const c=C();return[...new Set([...c.themes,...c.words.map(w=>w.t),"Unsorted"])]}
+function renderDL(){$("tl").innerHTML=themeList().map(t=>`<option value="${esc(t)}">`).join("")}
+function renderSpec(){const c=C(),groups={};c.words.forEach((w,i)=>{(groups[w.t]=groups[w.t]||[]).push([w,i])});
+  const keys=Object.keys(groups);
+  if(!keys.length){$("spec").innerHTML=`<p class="empty">No words yet. Add your own below, or pick a theme on the right and draw suggestions.</p>`;return}
+  $("spec").innerHTML=keys.map(t=>`<div class="grp"><h3>${esc(t)} <em>${groups[t].length}</em></h3><div class="words">${groups[t].sort((a,b)=>b[0].fav-a[0].fav).map(([w,i])=>`<button class="w${w.fav?" fav":""}${w.n?" note":""}${hits.has(w.w.toLowerCase())?" hit":""}" data-i="${i}" aria-expanded="${openWord===i}" title="${esc(w.n||"Edit")}">${esc(w.w)}</button>${openWord===i?pop(w,i):""}`).join("")}</div></div>`).join("")}
+function pop(w,i){return `<div class="pop" data-pop="${i}"><input type="text" id="pw" value="${esc(w.w)}" aria-label="Word"><input type="text" id="pt" list="tl" value="${esc(w.t)}" aria-label="Theme" autocomplete="off"><input type="text" id="pn" value="${esc(w.n)}" placeholder="Usage note: when or how they say it" aria-label="Usage note" style="grid-column:1/-1"><div class="acts"><button class="btn" data-a="save">Save</button><button class="btn sec" data-a="fav">${w.fav?"Unstar":"Star"}</button><button class="btn sec" data-a="alt" ${sample?"":"hidden"}>Alternatives</button><button class="btn sec" data-a="del">Remove</button></div></div>`}
+function renderThemes(){$("themes").innerHTML=THEMES.map(t=>`<button class="chip" aria-pressed="${selThemes.has(t.name)}" data-t="${esc(t.name)}">${esc(t.name)}</button>`).join("")}
+function renderHead(){const c=C();$("cname").value=c.name;$("cnote").value=c.note;$("ccol").value=c.color;renderDL();if(!$("addt").value||!themeList().includes($("addt").value))$("addt").value=c.words.length?c.words[c.words.length-1].t:"Unsorted"}
+function render(){if(!chars.length)chars=SAMPLE();if(!C())cur=chars[0].id;cur=C().id;setColor();renderTabs();renderHead();renderGauges();renderSpec();checkPassage()}
+
+// ---------- Suggestions
+let lastSugs=[];
+function showSugs(list,src){lastSugs=list;const bank=new Set(C().words.map(w=>w.w.toLowerCase()));
+  $("sugs").innerHTML=list.map((s,i)=>`<li class="${bank.has(s.w.toLowerCase())?"added":""}"><span class="sw">${esc(s.w)}</span><span class="why">${esc(s.t)}${s.why?" · "+esc(s.why):""}</span><button data-s="${i}" aria-label="Add ${esc(s.w)}">+</button></li>`).join("");
+  $("sstat").textContent=list.length?src:"Nothing new for these themes. Try another theme or Stretch it."}
+function describe(f){return[f.len<1.6?"short":f.len>2.6?"long":"mid-length",f.hard>.5?"hard":f.hard<.32?"soft":"even",f.lat?"Latinate":"",f.col>.9?"colloquial":""].filter(Boolean).join(", ")}
+function lexSuggest(){const c=C(),bank=new Set(c.words.map(w=>w.w.toLowerCase()));let ts=[...selThemes];if(!ts.length)ts=[...new Set(c.words.map(w=>w.t))].filter(t=>LEX[t]);if(!ts.length){$("sstat").textContent="Pick a theme first.";return}
+  const p=prof(c.words),sp=p&&scaled(p);const cand=[];
+  for(const t of THEMES.filter(t=>ts.includes(t.name)))for(const w of t.words){if(bank.has(w.toLowerCase()))continue;const f=feat(w),sf=scaled(f);let d=sp?Math.hypot(sf.len-sp.len,sf.hard-sp.hard,sf.lat-sp.lat,sf.col-sp.col):Math.random();if(mode=="stretch")d=-d;cand.push({w,t:t.name,why:describe(f),d:d+Math.random()*.12})}
+  cand.sort((a,b)=>a.d-b.d);showSugs(cand.slice(0,14),mode=="match"?"Closest to this voice's sound first.":"Furthest from this voice's sound first: words that would push it somewhere new.")}
+let sample=null,busy=null;
+async function aiSuggest(alt){if(!sample)return;const c=C();const ts=[...selThemes];const custom=$("ctheme").value.trim();if(custom)ts.push(custom);
+  if(!alt&&!ts.length){$("sstat").textContent="Pick a theme or type one.";return}
+  const p=prof(c.words),sp=p&&scaled(p);
+  const bank=Object.entries(c.words.reduce((o,w)=>{(o[w.t]=o[w.t]||[]).push(w.w+(w.n?` (${w.n})`:""));return o},{})).map(([t,ws])=>`${t}: ${ws.join(", ")}`).join("\n")||"(empty)";
+  const task=alt?`Give 8 alternatives to the word or phrase "${alt.w}" (theme "${alt.t}") that this character would plausibly use instead, keeping their voice. Use theme "${alt.t}" for each.`:`Suggest 14 new words or short phrases for this character on these themes: ${ts.join("; ")}. ${mode=="match"?"Keep strictly to how this character already sounds: same register, rhythm and education.":"Stretch the voice: words this character could grow into or would use under pressure, still believable for them."} Use the theme name each word belongs to.`;
+  const prompt=`You help a novelist keep word banks: the words that shape one character's narration and dialogue.\n\nCharacter: ${c.name}\nVoice notes: ${c.note||"(none)"}\nCurrent bank by theme:\n${bank}\n${sp?`Measured sound (0-1): length ${sp.len.toFixed(2)}, consonant hardness ${sp.hard.toFixed(2)}, Latinate ${sp.lat.toFixed(2)}, colloquial ${sp.col.toFixed(2)}`:""}\n\nTask: ${task} Never repeat words already in the bank. Favour specific, period-appropriate, concrete words over generic ones. Reply with JSON only: {"words":[{"word":"...","theme":"...","why":"under 10 words on why it fits this character"}]}`;
+  busy?.abort();busy=new AbortController();$("aib").disabled=true;$("sstat").textContent=alt?`Asking Claude for alternatives to “${alt.w}”…`:"Asking Claude…";
+  try{let v;try{v=await sample.json(prompt,{signal:busy.signal})}catch(e){if(e&&(e.code=="not_granted"||e.code=="rate_limited"))throw e;const r=await sample(prompt,{signal:busy.signal});v=JSON.parse((r.text.match(/\{[\s\S]*\}/)||["{}"])[0])}
+    const list=(v&&Array.isArray(v.words)?v.words:[]).filter(x=>x&&x.word).map(x=>({w:String(x.word).slice(0,60),t:String(x.theme||alt?.t||ts[0]||"Unsorted").slice(0,40),why:String(x.why||"").slice(0,120)}));
+    showSugs(list,alt?`Alternatives to “${alt.w}”, from Claude.`:"From Claude, written for this character.")}
+  catch(e){if(e&&e.code=="not_granted"){$("aib").hidden=true;$("sstat").textContent="Claude isn't available here; the lexicon still works."}else if(e&&e.code=="rate_limited")$("sstat").textContent="Claude is busy. Try again in a minute.";else if(e?.name!="AbortError")$("sstat").textContent="Couldn't get suggestions that time. Try again."}
+  finally{$("aib").disabled=false}}
+
+// ---------- Passage check
+const STOP=new Set("a an the and or but if so of to in on at by for with from as is are was were be been being am i me my you your he him his she her it its we us our they them their this that these those there here what which who whom whose when where why how not no yes do does did done have has had will would can could should shall may might must just than then too very up down out over again once all any both each few more most other some such only own same into through about against between during before after above below off further while because until also back get got go went one two said say says like know don't i'm it's that's you're he's she's we're they're i'll you'll i'd can't won't shouldn't wouldn't couldn't didn't doesn't isn't wasn't aren't let's doing goes put".split(" "));
+let hits=new Set();
+function checkPassage(){const txt=$("pass").value,c=C();hits=new Set();if(!txt.trim()){$("read").hidden=true;$("cov").textContent="–";$("covn").textContent="Paste a passage to see how much of it draws on the bank.";$("cand").innerHTML="";return}
+  const bank=c.words.map(w=>w.w).sort((a,b)=>b.length-a.length);const lower=txt.toLowerCase();const marks=[];
+  for(const w of bank){const re=new RegExp("(^|[^\\p{L}'])("+w.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+")(?=$|[^\\p{L}'])","gu");let m;while((m=re.exec(lower))){const s=m.index+m[1].length,e=s+m[2].length;if(!marks.some(k=>s<k[1]&&e>k[0])){marks.push([s,e]);hits.add(w.toLowerCase())}}}
+  marks.sort((a,b)=>a[0]-b[0]);let out="",pos=0;for(const[s,e]of marks){out+=esc(txt.slice(pos,s))+"<mark>"+esc(txt.slice(s,e))+"</mark>";pos=e}out+=esc(txt.slice(pos));$("read").innerHTML=out;$("read").hidden=false;
+  const toks=(lower.replace(/’/g,"'").match(/[\p{L}][\p{L}'-]*/gu)||[]);const content=toks.filter(t=>!STOP.has(t)&&t.length>2);
+  $("cov").textContent=`${hits.size} of ${c.words.length}`;$("covn").textContent=`bank words used · ${marks.length} marks in ${toks.length} words of text`;
+  const freq={};const inBank=new Set(c.words.map(w=>w.w.toLowerCase()));for(const t of content)if(!inBank.has(t))freq[t]=(freq[t]||0)+1;
+  const cand=Object.entries(freq).sort((a,b)=>b[1]-a[1]||feat(b[0]).len-feat(a[0]).len).slice(0,24);
+  $("cand").innerHTML=cand.length?cand.map(([w,n])=>`<button data-c="${esc(w)}">+ ${esc(w)}${n>1?" ×"+n:""}</button>`).join(""):`<span class="note">Every content word is already banked.</span>`;
+  document.querySelectorAll(".w").forEach(b=>{const w=C().words[+b.dataset.i];b.classList.toggle("hit",!!w&&hits.has(w.w.toLowerCase()))})}
+
+// ---------- Actions
+function addWords(list,t){const c=C(),have=new Set(c.words.map(w=>w.w.toLowerCase()));let n=0;for(let w of list){w=w.trim().slice(0,60);if(!w||have.has(w.toLowerCase()))continue;have.add(w.toLowerCase());c.words.push({w,t:t||"Unsorted",fav:false,n:""});n++}
+  if(t&&!c.themes.includes(t))c.themes.push(t);if(n){touch(c);renderGauges();renderSpec();renderHead();checkPassage()}return n}
+function toast(msg,fn){undo=fn;$("tmsg").textContent=msg;$("toast").hidden=false;$("tundo").hidden=!fn;clearTimeout(toast.t);toast.t=setTimeout(()=>{$("toast").hidden=true;undo=null},6000)}
+const pickTheme=el=>(el.value.trim()||"Unsorted").slice(0,40);
+
+$("tabs").addEventListener("click",e=>{const b=e.target.closest(".tab");if(!b)return;if(b.id=="newc"){const pal=["#7b4bb3","#b86b12","#16857a","#b5367a","#4a5a8a","#8a6b2a"];const c={id:uid(),name:"New character",color:pal[chars.length%pal.length],note:"",themes:[],words:[]};chars.push(c);cur=c.id;openWord=null;$("addt").value="";touch(c);render();$("cname").select();return}cur=b.dataset.id;openWord=null;$("addt").value="";lsSave();render()});
+$("cname").addEventListener("input",e=>{C().name=e.target.value||"Unnamed";touch(C());renderTabs()});
+$("cnote").addEventListener("input",e=>{C().note=e.target.value;touch(C())});
+$("ccol").addEventListener("input",e=>{C().color=e.target.value;touch(C());setColor();renderTabs()});
+$("cdel").addEventListener("click",()=>{$("dlgt").textContent=`Delete ${C().name}?`;$("dlgm").textContent=`Their ${C().words.length} words go too. You can undo for a few seconds.`;$("dlg").showModal()});
+$("dlg").addEventListener("close",()=>{if($("dlg").returnValue!="ok")return;const c=C(),i=chars.indexOf(c);chars.splice(i,1);dirty.add(c.id);if(!chars.length){const n={id:uid(),name:"New character",color:"#2f6db5",note:"",themes:[],words:[]};chars.push(n);dirty.add(n.id)}cur=chars[Math.max(0,i-1)].id;touch(chars[0]);render();toast(`Deleted ${c.name}`,()=>{chars.splice(i,0,c);cur=c.id;touch(c);render()})});
+$("addf").addEventListener("submit",e=>{e.preventDefault();const t=pickTheme($("addt"));const n=addWords($("addw").value.split(","),t);if(n){$("addw").value="";$("addw").focus()}});
+$("spec").addEventListener("click",e=>{const b=e.target.closest(".w");const c=C();if(b){const i=+b.dataset.i;openWord=openWord===i?null:i;renderSpec();document.getElementById("pw")?.focus();return}
+  const a=e.target.closest("[data-a]");if(!a)return;const i=openWord,w=c.words[i];if(!w)return;
+  if(a.dataset.a=="save"){const nw=$("pw").value.trim();if(nw)w.w=nw.slice(0,60);w.t=pickTheme($("pt"));w.n=$("pn").value.trim();openWord=null}
+  if(a.dataset.a=="fav")w.fav=!w.fav;
+  if(a.dataset.a=="alt"){aiSuggest(w);return}
+  if(a.dataset.a=="del"){c.words.splice(i,1);openWord=null;toast(`Removed “${w.w}”`,()=>{c.words.splice(i,0,w);touch(c);renderGauges();renderSpec();checkPassage()})}
+  touch(c);renderGauges();renderSpec();renderHead();checkPassage()});
+$("spec").addEventListener("keydown",e=>{if(e.key=="Enter"&&e.target.id&&["pw","pn"].includes(e.target.id)){e.preventDefault();e.target.closest(".pop").querySelector("[data-a=save]").click()}if(e.key=="Escape"&&openWord!==null){openWord=null;renderSpec()}});
+$("themes").addEventListener("click",e=>{const b=e.target.closest(".chip");if(!b)return;const t=b.dataset.t;selThemes.has(t)?selThemes.delete(t):selThemes.add(t);b.setAttribute("aria-pressed",selThemes.has(t))});
+$("mMatch").onclick=()=>{mode="match";$("mMatch").setAttribute("aria-pressed",true);$("mStretch").setAttribute("aria-pressed",false)};
+$("mStretch").onclick=()=>{mode="stretch";$("mStretch").setAttribute("aria-pressed",true);$("mMatch").setAttribute("aria-pressed",false)};
+$("lexb").onclick=lexSuggest;$("aib").onclick=()=>aiSuggest(null);
+$("sugs").addEventListener("click",e=>{const b=e.target.closest("[data-s]");if(!b)return;const s=lastSugs[+b.dataset.s];if(addWords([s.w],s.t))b.closest("li").classList.add("added")});
+let pT;$("pass").addEventListener("input",()=>{clearTimeout(pT);pT=setTimeout(()=>{checkPassage();try{sessionStorage.setItem("wb.pass",$("pass").value)}catch(e){}},250)});
+$("cand").addEventListener("click",e=>{const b=e.target.closest("[data-c]");if(b&&addWords([b.dataset.c],pickTheme($("addt"))))b.remove()});
+$("tundo").onclick=()=>{const f=undo;$("toast").hidden=true;undo=null;f&&f()};
+const bankText=()=>{const c=C(),g={};c.words.forEach(w=>(g[w.t]=g[w.t]||[]).push(w.w+(w.fav?" ★":"")+(w.n?` (${w.n})`:"")));return `${c.name}\n${c.note}\n\n`+Object.entries(g).map(([t,ws])=>`${t}\n  ${ws.join(", ")}`).join("\n\n")};
+$("copyb").onclick=async()=>{try{await navigator.clipboard.writeText(bankText());toast("Bank copied")}catch(e){toast("Couldn't copy here")}};
+let dl=null;$("dlb").onclick=async()=>{if(!dl){toast("Downloads aren't available here; use Copy bank");return}try{await dl.save({filename:"word-banks.json",data:JSON.stringify({chars},null,2)})}catch(e){}};
+$("imp").addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;try{const v=JSON.parse(await f.text());const list=(Array.isArray(v)?v:v.chars||[v]).map(clean);for(const c of list){if(chars.some(x=>x.id==c.id))c.id=uid();chars.push(c);dirty.add(c.id)}cur=list[0]?.id||cur;touch(C());render();toast(`Imported ${list.length} character${list.length==1?"":"s"}`)}catch(err){toast("That file isn't a word-bank JSON")}e.target.value=""});
+
+// ---------- Boot
+const saved=lsLoad();if(saved&&Array.isArray(saved.chars)&&saved.chars.length){chars=saved.chars.map(clean);cur=saved.cur}else{chars=SAMPLE();$("savest").textContent="Sample characters from your excerpt; edit freely"}
+try{$("pass").value=sessionStorage.getItem("wb.pass")||""}catch(e){}
+if(!$("pass").value)$("pass").value="“Thanks. You shouldn’t smoke, you know. You’re only fourteen.”\n“Huh. Bet you were doing the same.”\n“No. Social smoking in my junior year. That’s all.”\n“What a load of garbage.”\n“That’s not GST. Your money goes to him, not the government. He’s just inflating the cost to put you off it.”";
+renderThemes();render();
+const cl=window.claude;
+if(cl&&cl.use){
+  cl.use("sample").then(s=>{if(s){sample=s;$("aib").hidden=false;renderSpec()}}).catch(()=>{});
+  cl.use("downloads").then(d=>{dl=d}).catch(()=>{});
+  Promise.all([cl.use("db"),cl.use("user")]).then(async([db,user])=>{if(!db||!user)return;const id=await user.id();if(!id)return;dbRef=db.collection("data/users/"+id);
+    const to=setTimeout(()=>{$("savest").textContent="Your account's copy can't be reached yet; working in this browser"},10000);
+    dbRef.onSnapshot(snap=>{if(snap.metadata.fromCache)return;clearTimeout(to);const ord=id=>{const i=chars.findIndex(c=>c.id==id);return i<0?1e9:i};const remote=snap.docs.filter(d=>d.id.startsWith("char-")&&d.exists).map(d=>clean(d.data())).sort((a,b)=>ord(a.id)-ord(b.id));
+      if(!ready){ready=true;if(remote.length){seeded=true;const ids=new Set(remote.map(c=>c.id));const localOnly=chars.filter(c=>!ids.has(c.id)&&dirty.has(c.id));chars=[...remote,...localOnly]}else if(saved&&saved.chars&&saved.chars.length){chars.forEach(c=>dirty.add(c.id));seeded=true}
+        render();lsSave();$("savest").textContent=dirty.size?"Saving…":"Saved to your account";flush();return}
+      if(!dirty.size&&!flushing&&remote.length){const s=JSON.stringify(remote),l=JSON.stringify(chars);if(s!=l){chars=remote;if(openWord===null)render()}}},
+      e=>{clearTimeout(to);$("savest").textContent="Saved in this browser only"})}).catch(()=>{});
+}
+}
+</script>
+</body>
+</html>

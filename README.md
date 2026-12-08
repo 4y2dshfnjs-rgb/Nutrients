@@ -27,3 +27,14 @@ Companion page for sleep: `sleep.html`, live at https://claude.ai/artifact/PGwe4
 Model: Borbély two-process model (deep sleep from homeostatic pressure, τ≈4.2 h; REM gated by a circadian curve
 peaking 2.5 h before natural wake), 14-night debt ledger with 60% repayment efficiency, and body-system strain scores
 calibrated to published effect sizes. Nutrient Ledger reads `sleep/<date>` summaries that Claude syncs.
+
+# Character Word Banks
+
+Word-bank tool for writing characters' narration and dialogue: `wordbank.html`, live at
+https://claude.ai/artifact/N2cFacUUAiHQcfnmJGAVx9 (private).
+
+- One bank per character, words grouped by theme, with stars and usage notes.
+- Voice profile: word length, consonant hardness, Latinate diction and colloquial register, measured from the bank.
+- Suggestions from a built-in lexicon of 26 themes (ranked to match or stretch the voice), or from Claude for any theme.
+- Passage check: highlights bank words in pasted text and offers frequent unbanked words as candidates.
+- Data: `data/users/<id>/char-<id>` per character in the artifact database (private to the viewer), mirrored in localStorage.
