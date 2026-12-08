@@ -33,8 +33,9 @@ calibrated to published effect sizes. Nutrient Ledger reads `sleep/<date>` summa
 Word-bank tool for writing characters' narration and dialogue: `wordbank.html`, live at
 https://claude.ai/artifact/N2cFacUUAiHQcfnmJGAVx9 (private).
 
-- One bank per character, words grouped by theme, with stars and usage notes.
-- Voice profile: word length, consonant hardness, Latinate diction and colloquial register, measured from the bank.
-- Suggestions from a built-in lexicon of 26 themes (ranked to match or stretch the voice), or from Claude for any theme.
-- Passage check: highlights bank words in pasted text and offers frequent unbanked words as candidates.
-- Data: `data/users/<id>/char-<id>` per character in the artifact database (private to the viewer), mirrored in localStorage.
+- Starts empty: add characters, your own themes and words. Words are stickers grouped by theme, with stars and notes.
+- Suggestions come from Claude, then a local recommender ranks them by sound similarity (letter trigrams, endings,
+  syllables, phrase length) to the words already chosen. Starred and kept words weigh more; turned-down words push away
+  and are sent back to Claude to avoid.
+- Passage check (folded): highlights bank words in pasted text.
+- Data: `data/users/<id>/bank-<id>` per character in the artifact database (private to the viewer), mirrored in localStorage `wordbanks.v2`.
